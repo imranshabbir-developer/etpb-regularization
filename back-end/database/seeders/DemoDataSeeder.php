@@ -26,10 +26,11 @@ use Illuminate\Support\Facades\DB;
  * are genuinely computed rather than typed in. A demo that shows made-up
  * numbers teaches the wrong thing about the system.
  *
- * Cases are spread deliberately across the whole workflow, including the
- * uncomfortable states: one past its assessment deadline, one past the
- * Administrator's month, one stayed by a court, several unpaid and therefore
- * untouched. Those are the states an officer most needs to see.
+ * One case per workflow stage keeps every dashboard and queue populated
+ * without clutter — enough to finalise the screens, not a full office load.
+ * Includes the uncomfortable states officers need to see: one past its
+ * assessment deadline, one past the Administrator's month, and one stayed
+ * by a court.
  *
  * Safe to re-run: it removes only what it created, keyed on the demo marker.
  */
@@ -48,105 +49,31 @@ class DemoDataSeeder extends Seeder
         $do    = User::where('email', 'do.lhr@etpb.gov.pk')->first();
         $admin = User::where('email', 'admin.lhr@etpb.gov.pk')->first();
 
-        $districts = District::whereIn('name', [
-            'Lahore', 'Rawalpindi', 'Faisalabad', 'Multan', 'Gujranwala', 'Sialkot',
-        ])->get()->keyBy('name');
+        $districts = District::whereIn('name', ['Lahore'])->get()->keyBy('name');
 
         $profileId = $area->defaultProfileId();
         $mandatory = DocumentType::where('is_mandatory', true)->get();
 
         // [name, parentage, cnic, district, property, area (K/M/S), possession, target stage, rent]
-        // Lahore-heavy (≥5 per live queue stage) so DO Lahore dashboards/queues populate fully;
-        // other districts feed Chairman charts and cross-district reports.
+        // Exactly one case per stage so every queue and dashboard shows a single row.
+        // PENDING_ADMIN_APPROVAL and ASSESSMENT_PROPOSED stay past their SLA clocks
+        // so the Chairman breach widgets still light up.
         $cases = [
-            // —— Regularized (closed / reports) ——
-            ['Ram Lal',            'Diwan Chand',    '3520211000001', 'Lahore',      'LH-RG-01', [1, 2, 0],  '1996-05-14', 'REGULARIZED',           26000],
-            ['Sardar Gurmeet Singh','Harnam Singh',  '3520211000002', 'Lahore',      'LH-RG-02', [0, 9, 0],  '1999-11-02', 'REGULARIZED',           18500],
-            ['Parkash Devi',       'Late Sohan Lal', '3520211000003', 'Lahore',      'LH-RG-03', [0, 6, 4],  '2001-03-19', 'REGULARIZED',           14200],
-            ['Naseem Akhtar',      'Late Anwar',     '3520211000004', 'Lahore',      'LH-RG-04', [0, 8, 0],  '1998-08-21', 'REGULARIZED',           17500],
-            ['Jagdish Rai',        'Mulkh Raj',      '3520211000005', 'Lahore',      'LH-RG-05', [1, 0, 0],  '2000-01-09', 'REGULARIZED',           22000],
-            ['Fazal Ilahi',        'Ghulam Rasool',  '3520211000006', 'Rawalpindi',  'RWP-RG-01',[0, 7, 0],  '2002-06-18', 'REGULARIZED',           15600],
-
-            // —— Pending Administrator approval ——
-            ['Muhammad Ilyas',     'Ghulam Nabi',    '3520211000010', 'Lahore',      'LH-AD-01', [1, 0, 0],  '2004-07-08', 'PENDING_ADMIN_APPROVAL', 21000],
-            ['Bashir Ahmed',       'Karam Din',      '3520211000011', 'Lahore',      'LH-AD-02', [0, 14, 0], '1998-02-25', 'PENDING_ADMIN_APPROVAL', 24500],
-            ['Kishan Chand',       'Tara Chand',     '3520211000012', 'Lahore',      'LH-AD-03', [2, 0, 0],  '2000-09-30', 'PENDING_ADMIN_APPROVAL', 31000],
-            ['Suraya Bibi',        'Late Rafiq',     '3520211000013', 'Lahore',      'LH-AD-04', [0, 10, 0], '2003-11-14', 'PENDING_ADMIN_APPROVAL', 18900],
-            ['Harbans Lal',        'Gian Chand',     '3520211000014', 'Lahore',      'LH-AD-05', [0, 5, 3],  '2001-04-02', 'PENDING_ADMIN_APPROVAL', 13400],
-            ['Tariq Mahmood',      'Ashiq Hussain',  '3520211000015', 'Faisalabad',  'FSD-AD-01',[0, 12, 0], '1997-12-05', 'PENDING_ADMIN_APPROVAL', 26800],
-
-            // —— Arrears computed (recovery queue) ——
-            ['Abdul Rehman',       'Fazal Din',      '3520211000020', 'Lahore',      'LH-AR-01', [0, 11, 0], '2005-06-12', 'ARREARS_COMPUTED',       16800],
-            ['Shanti Bai',         'Mohan Lal',      '3520211000021', 'Lahore',      'LH-AR-02', [0, 8, 5],  '2003-01-07', 'ARREARS_COMPUTED',       12900],
-            ['Waqar Ahmed',        'Saeed Ahmed',    '3520211000022', 'Lahore',      'LH-AR-03', [1, 3, 0],  '1999-09-22', 'ARREARS_COMPUTED',       20500],
-            ['Kamla Devi',         'Bhagat Ram',     '3520211000023', 'Lahore',      'LH-AR-04', [0, 6, 0],  '2006-03-30', 'ARREARS_COMPUTED',       11200],
-            ['Imtiaz Ali',         'Noor Ali',       '3520211000024', 'Lahore',      'LH-AR-05', [0, 9, 2],  '2002-10-11', 'ARREARS_COMPUTED',       19100],
-            ['Razia Begum',        'Late Qasim',     '3520211000025', 'Gujranwala',  'GRW-AR-01',[0, 7, 0],  '2004-05-19', 'ARREARS_COMPUTED',       14800],
-
-            // —— Objection window + hearing (assessment + objections queues) ——
-            ['Nazir Hussain',      'Sultan Ali',     '3520211000030', 'Lahore',      'LH-OB-01', [1, 5, 0],  '2002-04-21', 'OBJECTION_WINDOW',       19700],
-            ['Krishan Kumar',      'Banarsi Das',    '3520211000031', 'Lahore',      'LH-OB-02', [0, 13, 0], '1997-08-16', 'OBJECTION_WINDOW',       22300],
-            ['Safia Begum',        'Late Iqbal',     '3520211000032', 'Lahore',      'LH-OB-03', [0, 8, 0],  '2005-01-28', 'OBJECTION_WINDOW',       16100],
-            ['Prem Nath',          'Shiv Dayal',     '3520211000033', 'Lahore',      'LH-OB-04', [0, 4, 4],  '2000-07-09', 'OBJECTION_WINDOW',       13800],
-            ['Ghulam Sarwar',      'Din Muhammad',   '3520211000034', 'Lahore',      'LH-OB-05', [1, 1, 0],  '1998-12-03', 'OBJECTION_WINDOW',       25400],
-            ['Amina Bibi',         'Late Yousaf',    '3520211000035', 'Multan',      'MUL-OB-01',[0, 10, 0], '2003-06-17', 'OBJECTION_WINDOW',       17200],
-            ['Lal Chand',          'Kesar Mal',      '3520211000036', 'Lahore',      'LH-HR-01', [0, 7, 0],  '2001-02-14', 'HEARING',                18300],
-            ['Shakeel Ahmed',      'Anwar Ali',      '3520211000037', 'Lahore',      'LH-HR-02', [0, 11, 0], '2004-09-01', 'HEARING',                21600],
-
-            // —— Assessment proposed / notice / rent fixed ——
-            ['Muhammad Younis',    'Allah Ditta',    '3520211000040', 'Lahore',      'LH-AS-01', [0, 7, 0],  '2006-12-03', 'ASSESSMENT_PROPOSED',    13400],
-            ['Sita Rani',          'Ram Piara',      '3520211000041', 'Lahore',      'LH-AS-02', [1, 3, 0],  '1995-10-11', 'ASSESSMENT_PROPOSED',    20100],
-            ['Farooq Ahmed',       'Habib Ullah',    '3520211000042', 'Lahore',      'LH-AS-03', [0, 9, 0],  '2007-04-22', 'ASSESSMENT_PROPOSED',    15700],
-            ['Veena Kumari',       'Ratan Lal',      '3520211000043', 'Lahore',      'LH-AS-04', [0, 5, 2],  '1999-08-08', 'ASSESSMENT_PROPOSED',    12100],
-            ['Saqib Mehmood',      'Tariq Mehmood',  '3520211000044', 'Lahore',      'LH-AS-05', [1, 2, 0],  '2002-11-29', 'ASSESSMENT_PROPOSED',    23900],
-            ['Nasreen Akhtar',     'Late Bashir',    '3520211000045', 'Rawalpindi',  'RWP-AS-01',[0, 6, 0],  '2005-05-16', 'ASSESSMENT_PROPOSED',    14500],
-            ['Chaudhry Latif',     'Allah Ditta',    '3520211000046', 'Lahore',      'LH-NT-01', [0, 8, 0],  '2003-03-07', 'NOTICE_ISSUED',          17800],
-            ['Meena Rani',         'Gopal Das',      '3520211000047', 'Lahore',      'LH-NT-02', [0, 12, 0], '2000-06-25', 'NOTICE_ISSUED',          22600],
-            ['Arshad Mahmood',     'Sadiq Ali',      '3520211000048', 'Lahore',      'LH-RF-01', [0, 10, 0], '2001-09-13', 'RENT_FIXED',             19400],
-            ['Pushpa Devi',        'Om Prakash',     '3520211000049', 'Lahore',      'LH-RF-02', [0, 6, 3],  '2004-01-20', 'RENT_FIXED',             15200],
-
-            // —— Site inspection + scrutiny (DO processing) ——
-            ['Ghulam Farid',       'Noor Muhammad',  '3520211000050', 'Lahore',      'LH-SI-01', [0, 10, 0], '2007-05-27', 'SITE_INSPECTION',        null],
-            ['Dev Raj',            'Amar Nath',      '3520211000051', 'Lahore',      'LH-SI-02', [0, 12, 3], '2001-07-04', 'SITE_INSPECTION',        null],
-            ['Rashida Bibi',       'Late Sharif',    '3520211000052', 'Lahore',      'LH-SI-03', [0, 5, 0],  '2008-02-14', 'SITE_INSPECTION',        null],
-            ['Balbir Singh',       'Kartar Singh',   '3520211000053', 'Lahore',      'LH-SI-04', [1, 0, 0],  '1999-10-30', 'SITE_INSPECTION',        null],
-            ['Shahid Hussain',     'Maqsood Ahmed',  '3520211000054', 'Lahore',      'LH-SI-05', [0, 8, 0],  '2006-08-19', 'SITE_INSPECTION',        null],
-            ['Ashok Kumar',        'Prem Nath',      '3520211000055', 'Lahore',      'LH-SC-01', [0, 9, 6],  '2004-11-23', 'SCRUTINY',               null],
-            ['Muhammad Aslam',     'Barkat Ali',     '3520211000056', 'Lahore',      'LH-SC-02', [1, 1, 0],  '2009-03-09', 'SCRUTINY',               null],
-            ['Bimla Devi',         'Hans Raj',       '3520211000057', 'Lahore',      'LH-SC-03', [0, 6, 0],  '2003-06-30', 'SCRUTINY',               null],
-            ['Naeem Ullah',        'Saeed Ullah',    '3520211000058', 'Lahore',      'LH-SC-04', [0, 11, 0], '2005-12-11', 'SCRUTINY',               null],
-            ['Savita Rani',        'Kailash Nath',   '3520211000059', 'Lahore',      'LH-SC-05', [0, 7, 2],  '2002-04-05', 'SCRUTINY',               null],
-            ['Zulfiqar Ali',       'Muhammad Sadiq', '3520211000060', 'Faisalabad',  'FSD-SC-01',[0, 15, 0], '2006-08-18', 'SCRUTINY',               null],
-
-            // —— Fee verification (paid, ready for DO) + submitted deposits ——
-            ['Iftikhar Ahmed',     'Rehmat Ali',     '3520211000061', 'Lahore',      'LH-FV-01', [0, 8, 0],  '2005-12-20', 'FEE_VERIFICATION',       null],
-            ['Raj Kumari',         'Lekh Raj',       '3520211000062', 'Lahore',      'LH-FV-02', [0, 7, 2],  '1999-04-05', 'FEE_VERIFICATION',       null],
-            ['Saleem Akhtar',      'Naseer Ahmed',   '3520211000063', 'Lahore',      'LH-FV-03', [0, 9, 0],  '2007-07-15', 'FEE_VERIFICATION',       null],
-            ['Kiran Bala',         'Roshan Lal',     '3520211000064', 'Lahore',      'LH-FV-04', [0, 5, 0],  '2001-11-08', 'FEE_VERIFICATION',       null],
-            ['Asghar Ali',         'Muhammad Ali',   '3520211000065', 'Lahore',      'LH-FV-05', [1, 2, 0],  '2003-02-27', 'FEE_VERIFICATION',       null],
-            ['Om Parkash',         'Jagan Nath',     '3520211000066', 'Lahore',      'LH-SB-01', [1, 4, 0],  '2000-02-28', 'SUBMITTED',              null],
-            ['Manzoor Hussain',    'Bashir Ahmed',   '3520211000067', 'Lahore',      'LH-SB-02', [0, 11, 4], '2007-09-15', 'SUBMITTED',              null],
-            ['Shabnam Bibi',       'Late Akram',     '3520211000068', 'Lahore',      'LH-SB-03', [0, 6, 0],  '2004-04-12', 'SUBMITTED',              null],
-            ['Ramesh Kumar',       'Suresh Kumar',   '3520211000069', 'Lahore',      'LH-SB-04', [0, 8, 0],  '2008-01-03', 'SUBMITTED',              null],
-            ['Khalid Mahmood',     'Aziz Ahmed',     '3520211000070', 'Lahore',      'LH-SB-05', [0, 10, 0], '2002-08-24', 'SUBMITTED',              null],
-            ['Perveen Akhtar',     'Late Hanif',     '3520211000071', 'Sialkot',     'SKT-SB-01',[0, 7, 0],  '2006-05-09', 'SUBMITTED',              null],
-
-            // —— Sub-judice / litigation inventory ——
-            ['Haroon Rashid',      'Abdul Rashid',   '3520211000080', 'Lahore',      'LH-SJ-01', [0, 9, 0],  '2001-05-17', 'SUB_JUDICE',             null],
-            ['Sunita Devi',        'Ram Lal',        '3520211000081', 'Lahore',      'LH-SJ-02', [0, 6, 0],  '2003-09-04', 'SUB_JUDICE',             null],
-            ['Javed Iqbal',        'Muhammad Iqbal', '3520211000082', 'Lahore',      'LH-SJ-03', [1, 0, 0],  '1998-03-21', 'SUB_JUDICE',             null],
-            ['Champa Bai',         'Late Ganga Ram', '3520211000083', 'Lahore',      'LH-SJ-04', [0, 8, 2],  '2005-10-10', 'SUB_JUDICE',             null],
-            ['Nisar Ahmed',        'Ismail Ahmed',   '3520211000084', 'Lahore',      'LH-SJ-05', [0, 12, 0], '2000-12-01', 'SUB_JUDICE',             null],
-            ['Gulzar Ahmed',       'Barkat Ali',     '3520211000085', 'Multan',      'MUL-SJ-01',[0, 7, 0],  '2004-07-28', 'SUB_JUDICE',             null],
-
-            // —— Drafts / rejected (edge states for lists & charts) ——
-            ['Yasmeen Bibi',       'Late Rafique',   '3520211000090', 'Lahore',      'LH-DR-01', [0, 5, 0],  '2009-01-15', 'DRAFT',                  null],
-            ['Satish Kumar',       'Madan Lal',      '3520211000091', 'Lahore',      'LH-DR-02', [0, 8, 0],  '2006-06-06', 'DRAFT',                  null],
-            ['Afzal Hussain',      'Nazar Hussain',  '3520211000092', 'Lahore',      'LH-DR-03', [0, 4, 0],  '2008-09-19', 'DRAFT',                  null],
-            ['Rehana Kausar',      'Late Saleem',    '3520211000093', 'Lahore',      'LH-DR-04', [0, 7, 0],  '2007-11-02', 'DRAFT',                  null],
-            ['Deepak Raj',         'Kishori Lal',    '3520211000094', 'Lahore',      'LH-DR-05', [0, 6, 0],  '2005-03-14', 'DRAFT',                  null],
-            ['Mumtaz Ali',         'Ghulam Ali',     '3520211000095', 'Gujranwala',  'GRW-RJ-01',[0, 9, 0],  '2007-01-22', 'REJECTED',               null],
-            ['Anila Bibi',         'Late Zahoor',    '3520211000096', 'Lahore',      'LH-RJ-01', [0, 5, 0],  '2008-04-18', 'REJECTED',               null],
+            ['Ram Lal',        'Diwan Chand',   '3520211000001', 'Lahore', 'LH-RG-01', [1, 2, 0],  '1996-05-14', 'REGULARIZED',           26000],
+            ['Bashir Ahmed',   'Karam Din',     '3520211000011', 'Lahore', 'LH-AD-01', [0, 14, 0], '1998-02-25', 'PENDING_ADMIN_APPROVAL', 24500],
+            ['Abdul Rehman',   'Fazal Din',     '3520211000020', 'Lahore', 'LH-AR-01', [0, 11, 0], '2005-06-12', 'ARREARS_COMPUTED',       16800],
+            ['Nazir Hussain',  'Sultan Ali',    '3520211000030', 'Lahore', 'LH-OB-01', [1, 5, 0],  '2002-04-21', 'OBJECTION_WINDOW',       19700],
+            ['Lal Chand',      'Kesar Mal',     '3520211000036', 'Lahore', 'LH-HR-01', [0, 7, 0],  '2001-02-14', 'HEARING',                18300],
+            ['Muhammad Younis','Allah Ditta',   '3520211000040', 'Lahore', 'LH-AS-01', [0, 7, 0],  '2006-12-03', 'ASSESSMENT_PROPOSED',    13400],
+            ['Chaudhry Latif', 'Allah Ditta',   '3520211000046', 'Lahore', 'LH-NT-01', [0, 8, 0],  '2003-03-07', 'NOTICE_ISSUED',          17800],
+            ['Arshad Mahmood', 'Sadiq Ali',     '3520211000048', 'Lahore', 'LH-RF-01', [0, 10, 0], '2001-09-13', 'RENT_FIXED',             19400],
+            ['Ghulam Farid',   'Noor Muhammad', '3520211000050', 'Lahore', 'LH-SI-01', [0, 10, 0], '2007-05-27', 'SITE_INSPECTION',        null],
+            ['Ashok Kumar',    'Prem Nath',     '3520211000055', 'Lahore', 'LH-SC-01', [0, 9, 0],  '2004-11-23', 'SCRUTINY',               null],
+            ['Iftikhar Ahmed', 'Rehmat Ali',    '3520211000061', 'Lahore', 'LH-FV-01', [0, 8, 0],  '2005-12-20', 'FEE_VERIFICATION',       null],
+            ['Om Parkash',     'Jagan Nath',    '3520211000066', 'Lahore', 'LH-SB-01', [1, 4, 0],  '2000-02-28', 'SUBMITTED',              null],
+            ['Haroon Rashid',  'Abdul Rashid',  '3520211000080', 'Lahore', 'LH-SJ-01', [0, 9, 0],  '2001-05-17', 'SUB_JUDICE',             null],
+            ['Yasmeen Bibi',   'Late Rafique',  '3520211000090', 'Lahore', 'LH-DR-01', [0, 5, 0],  '2009-01-15', 'DRAFT',                  null],
+            ['Anila Bibi',     'Late Zahoor',   '3520211000096', 'Lahore', 'LH-RJ-01', [0, 5, 0],  '2008-04-18', 'REJECTED',               null],
         ];
 
         DB::transaction(function () use (
@@ -435,9 +362,9 @@ class DemoDataSeeder extends Seeder
             'assessment_due_date'   => now()->subDays(40 - $i)->addDays(60)->toDateString(),
         ])->save();
 
-        // One live assessment case is deliberately past the 60-day clock so the
+        // The assessment case is deliberately past the 60-day clock so the
         // Chairman's SLA widgets and breach register are not empty in a demo.
-        if ($stage === 'ASSESSMENT_PROPOSED' && $i % 2 === 0) {
+        if ($stage === 'ASSESSMENT_PROPOSED') {
             $application->forceFill([
                 'first_notice_date'   => now()->subDays(90)->toDateString(),
                 'assessment_due_date' => now()->subDays(30)->toDateString(),
@@ -459,13 +386,9 @@ class DemoDataSeeder extends Seeder
             ?? User::where('email', 'do.lhr@etpb.gov.pk')->value('id')
             ?? 1;
         if ($stage === 'PENDING_ADMIN_APPROVAL') {
-            // One of these is deliberately past the one-month limit, because an
-            // officer needs to see what a breach looks like.
-            $overdue = $i % 3 === 1;
+            // Past the one-month limit so an officer can see what a breach looks like.
             $application->forceFill([
-                'admin_approval_due_date' => $overdue
-                    ? now()->subDays(9)->toDateString()
-                    : now()->addDays(14)->toDateString(),
+                'admin_approval_due_date' => now()->subDays(9)->toDateString(),
             ])->save();
 
             $part = round((float) $application->total_arrears * 0.35, 2);

@@ -46,33 +46,23 @@ class PublicApplicantCaseSeeder extends Seeder
         $profileId = app(AreaConversionService::class)->defaultProfileId();
         $created = 0;
 
+        // One case per applicant account — enough to open "My applications"
+        // without filling every queue again.
         if ($demo) {
             $created += $this->seedPortfolio($demo, $lahore, $profileId, $do, $admin, 'DEMO', [
                 ['DEMO-MT-01', [0, 10, 0], '2002-06-15', 'REGULARIZED', 17500],
-                ['DEMO-MT-02', [0, 6, 0],  '2004-03-11', 'SUBMITTED', null],
-                ['DEMO-MT-03', [0, 8, 2],  '2001-09-22', 'SCRUTINY', null],
-                ['DEMO-MT-04', [1, 0, 0],  '1999-12-05', 'ASSESSMENT_PROPOSED', 16200],
-                ['DEMO-MT-05', [0, 5, 0],  '2007-07-18', 'DRAFT', null],
             ]);
         }
 
         if ($imran) {
             $created += $this->seedPortfolio($imran, $lahore, $profileId, $do, $admin, 'IMRAN', [
-                ['IMRAN-GN-01', [0, 9, 0],  '2000-04-14', 'REGULARIZED', 19800],
-                ['IMRAN-GN-02', [0, 7, 0],  '2003-08-09', 'FEE_VERIFICATION', null],
-                ['IMRAN-GN-03', [0, 11, 0], '2005-01-27', 'SITE_INSPECTION', null],
-                ['IMRAN-GN-04', [0, 6, 3],  '2006-11-03', 'ARREARS_COMPUTED', 14100],
-                ['IMRAN-GN-05', [0, 4, 0],  '2008-02-16', 'DRAFT', null],
+                ['IMRAN-GN-01', [0, 9, 0], '2000-04-14', 'REGULARIZED', 19800],
             ]);
         }
 
         if ($sohan) {
             $created += $this->seedPortfolio($sohan, $lahore, $profileId, $do, $admin, 'SOHAN', [
-                ['SOHAN-SN-01', [0, 8, 0],  '2004-03-12', 'DRAFT', null],
-                ['SOHAN-SN-02', [0, 5, 2],  '2006-11-08', 'DRAFT', null],
-                ['SOHAN-SN-03', [0, 7, 0],  '2002-05-21', 'SUBMITTED', null],
-                ['SOHAN-SN-04', [0, 10, 0], '1998-09-30', 'OBJECTION_WINDOW', 18400],
-                ['SOHAN-SN-05', [1, 1, 0],  '2001-07-07', 'PENDING_ADMIN_APPROVAL', 22100],
+                ['SOHAN-SN-05', [1, 1, 0], '2001-07-07', 'PENDING_ADMIN_APPROVAL', 22100],
             ]);
         }
 
