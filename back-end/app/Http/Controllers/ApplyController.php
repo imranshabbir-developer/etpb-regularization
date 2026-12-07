@@ -67,6 +67,8 @@ class ApplyController extends Controller
             'docTypes'  => DocumentType::where('is_active', true)->where('is_mandatory', true)
                              ->orderBy('display_order')->get(),
             'inProgress' => $this->myApplications($request)->where('status', WorkflowService::DRAFT),
+            // Wizard answers kept in session before the numbered application exists.
+            'resumeRoute' => $this->resumeRoute($this->draft($request)),
         ]);
     }
 
@@ -111,6 +113,14 @@ class ApplyController extends Controller
         ]);
 
         $this->mergeDraft($request, ['applicant' => $data]);
+
+        // Same validation either way: save particulars, then either stop so the
+        // rest can be filled later, or continue through the remaining steps.
+        if ($request->input('after') === 'later') {
+            return redirect()
+                ->route('apply.start')
+                ->with('status', __('Your particulars are saved. Come back anytime and continue from the next step.'));
+        }
 
         return redirect()->route('apply.property');
     }
@@ -635,6 +645,23 @@ class ApplyController extends Controller
             self::SESSION_KEY,
             array_merge($this->draft($request), $values),
         );
+    }
+
+    /**
+     * Next wizard screen for a session draft that has not yet become a numbered
+     * application (that happens after possession is saved).
+     */
+    private function resumeRoute(array $draft): ?string
+    {
+        if (isset($draft['property'])) {
+            return route('apply.possession');
+        }
+
+        if (isset($draft['applicant'])) {
+            return route('apply.property');
+        }
+
+        return null;
     }
 
     private function requireStep(array $draft, string $key, string $route): void

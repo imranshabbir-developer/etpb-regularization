@@ -119,10 +119,16 @@
         <div class="wizard-actions">
             <a href="{{ route('apply.start') }}" class="btn btn-ghost">{{ __('Back') }}</a>
             <span class="spacer"></span>
-            <button type="submit" class="btn btn-primary btn-lg">
+            <button type="submit" name="after" value="later" class="btn btn-outline btn-lg">
+                {{ __('Save and finish later') }}
+            </button>
+            <button type="submit" name="after" value="continue" class="btn btn-primary btn-lg">
                 {{ __('Continue') }} @include('partials.icon', ['name' => 'arrow-right'])
             </button>
         </div>
+        <p class="hint mt-2 mb-0">
+            {{ __('Save these particulars now and complete the property, possession and deposit later — or continue and fill everything in one sitting.') }}
+        </p>
     </form>
 </div>
 

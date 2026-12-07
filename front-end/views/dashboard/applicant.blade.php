@@ -10,42 +10,35 @@
 <div class="page-head">
     <h1>{{ now()->hour < 12 ? __('Good morning') : (now()->hour < 17 ? __('Good afternoon') : __('Good evening')) }},
         {{ $first }}</h1>
-    <p class="lede">
-        {{ __('Regularization of Possession — Evacuee Trust Property Board') }}
-    </p>
+    <p class="lede">{{ __('Regularization of Possession') }}</p>
 </div>
 
 @if ($applications->isNotEmpty())
-    @php
-        $regularizedCount = $applications->where('status', \App\Services\WorkflowService::REGULARIZED)->count();
-        $openCount = $applications->count() - $regularizedCount;
-    @endphp
     <div class="tiles">
         <div class="tile">
             <div class="tile-label">{{ __('My applications') }}</div>
             <div class="tile-value">{{ number_format($applications->count()) }}</div>
-            <div class="tile-sub">{{ __(':open open · :regularized regularized', ['open' => $openCount, 'regularized' => $regularizedCount]) }}</div>
+            <div class="tile-sub">
+                {{ __(':open open · :regularized regularized', [
+                    'open' => $applications->where('status', '!=', \App\Services\WorkflowService::REGULARIZED)->count(),
+                    'regularized' => $applications->where('status', \App\Services\WorkflowService::REGULARIZED)->count(),
+                ]) }}
+            </div>
         </div>
         <div class="tile {{ count($actions) > 0 ? 'is-warn' : '' }}">
             <div class="tile-label">{{ __('Needs your action') }}</div>
             <div class="tile-value">{{ number_format(count($actions)) }}</div>
             <div class="tile-sub">{{ count($actions) ? __('Finish these first') : __('Nothing waiting on you') }}</div>
         </div>
-        <div class="tile is-gold">
-            <div class="tile-label">{{ __('Regularized') }}</div>
-            <div class="tile-value">{{ number_format($regularizedCount) }}</div>
-            <div class="tile-sub">{{ __('Tenancy recorded') }}</div>
-        </div>
     </div>
 @endif
 
-{{-- ---------- Anything waiting on the applicant comes first ---------- --}}
 @forelse ($actions as $action)
     <div class="alert alert-{{ $action['tone'] }}">
         @include('partials.icon', ['name' => 'alert'])
         <div class="flex flex-wrap items-center gap-3 w-full">
             <div class="min-w-0 flex-1">
-                    <strong>{{ __($action['title']) }}</strong>
+                <strong>{{ __($action['title']) }}</strong>
                 <p class="mb-0">
                     {{ __($action['body'] ?? '') }}
                     <span class="faint">({{ $action['app']->application_no }})</span>
@@ -57,19 +50,8 @@
         </div>
     </div>
 @empty
-    @if ($applications->isNotEmpty())
-        <div class="alert alert-good">
-            @include('partials.icon', ['name' => 'check'])
-            <div>
-                <p class="mb-0">
-                    {{ __('Nothing is waiting on you. Your application is with the department.') }}
-                </p>
-            </div>
-        </div>
-    @endif
 @endforelse
 
-{{-- ---------- No application yet ---------- --}}
 @if ($applications->isEmpty())
     <div class="card">
         <div class="card-body text-center py-10">
@@ -87,21 +69,7 @@
         </div>
     </div>
 @else
-
-    {{-- ---------- Their applications ---------- --}}
     @foreach ($applications as $app)
-        @php
-            $steps = [
-                [__('Filed'),             $app->submitted_at !== null],
-                [__('Deposit confirmed'), $app->payment_status === 'PAID'],
-                [__('Examined'),          $app->rent_fixed_at !== null || in_array($app->status, ['SITE_INSPECTION','ASSESSMENT_PROPOSED','NOTICE_ISSUED','OBJECTION_WINDOW','HEARING'], true)],
-                [__('Rent fixed'),        $app->rent_fixed_at !== null],
-                [__('Approved'),          $app->approved_at !== null],
-                [__('Regularized'),       $app->regularized_at !== null],
-            ];
-            $doneCount = collect($steps)->filter(fn ($s) => $s[1])->count();
-        @endphp
-
         <div class="card">
             <div class="card-head flex-wrap">
                 <h3>{{ $app->application_no }}</h3>
@@ -126,19 +94,9 @@
                         <dt>{{ __('Arrears') }}</dt>
                         <dd>
                             {{ __(':amount still to pay', ['amount' => 'Rs. ' . number_format((float) $app->arrears_balance, 2)]) }}
-                            <span class="faint">{{ __('of :amount', ['amount' => 'Rs. ' . number_format((float) $app->total_arrears, 2)]) }}</span>
                         </dd>
                     @endif
                 </dl>
-
-                <hr class="divider">
-                <div class="flex items-center gap-2 mb-2">
-                    <strong class="text-[.88rem]">{{ __('Progress') }}</strong>
-                    <span class="faint text-[.8rem]">{{ __(':done of :total', ['done' => $doneCount, 'total' => count($steps)]) }}</span>
-                </div>
-                <div class="sla-bar mb-1">
-                    <div class="sla-fill" style="width:{{ round($doneCount / max(count($steps), 1) * 100) }}%"></div>
-                </div>
 
                 <div class="btn-row mt-4">
                     @if ($app->status === \App\Services\WorkflowService::DRAFT)

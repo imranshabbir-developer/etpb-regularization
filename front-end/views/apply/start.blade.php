@@ -21,6 +21,20 @@
         </p>
     </div>
 
+    @if ($resumeRoute)
+        <div class="card">
+            <div class="card-head"><h3>{{ __('You have an unfinished application') }}</h3></div>
+            <div class="card-body">
+                <p class="mb-3">
+                    {{ __('Your particulars from Step 1 are saved. Continue when you are ready — nothing has been sent to the office yet.') }}
+                </p>
+                <a href="{{ $resumeRoute }}" class="btn btn-primary">
+                    {{ __('Continue where I left off') }} @include('partials.icon', ['name' => 'arrow-right'])
+                </a>
+            </div>
+        </div>
+    @endif
+
     @if ($inProgress->isNotEmpty())
         <div class="card">
             <div class="card-head"><h3>{{ __('You have an application in progress') }}</h3></div>

@@ -35,7 +35,6 @@ const browser = await puppeteer.launch({ headless: true, ...(exe ? { executableP
 
 async function settle(page) {
     await page.evaluate(() => document.fonts && document.fonts.ready);
-    await page.evaluate(() => document.getElementById('etpbPromoModal')?.remove());
     await new Promise((r) => setTimeout(r, 900));
 }
 

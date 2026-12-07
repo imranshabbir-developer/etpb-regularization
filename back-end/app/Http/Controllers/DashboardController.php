@@ -216,13 +216,8 @@ class DashboardController extends Controller
             ->orderByDesc('updated_at')->limit(5)->get();
 
         return view('dashboard.officer', [
-            'work'     => $work,
-            'recent'   => $recent,
-            'byStatus' => $scope()->select('status', DB::raw('COUNT(*) as total'))
-                            ->groupBy('status')->pluck('total', 'status'),
-            'labels'   => array_map(static fn ($label) => __($label), WorkflowService::LABELS),
-            'monthly'  => $this->data->monthlyIntake($user),
-            'disposal' => $this->data->monthlyDisposal($user),
+            'work'   => $work,
+            'recent' => $recent,
         ]);
     }
 
@@ -233,19 +228,13 @@ class DashboardController extends Controller
         $user = $request->user();
 
         return view('dashboard.executive', [
-            'headline'     => $this->data->headline($user),
-            'performance'  => $this->data->performance($user),
-            'byDistrict'   => $this->data->byDistrict($user),
-            'monthly'      => $this->data->monthlyIntake($user),
-            'disposal'     => $this->data->monthlyDisposal($user),
-            'ageing'       => $this->data->arrearsAgeing($user),
-            'feeBreakdown' => $this->data->feeBreakdown($user),
-            'litigation'   => $this->data->litigationSummary($user),
-            'breaches'     => $this->data->breaches($user),
-            'objections'   => $this->data->objections(),
-            'recent'       => Application::query()->visibleTo($user)
-                                ->with(['applicant:id,full_name', 'district:id,name'])
-                                ->orderByDesc('updated_at')->limit(5)->get(),
+            'headline'    => $this->data->headline($user),
+            'performance' => $this->data->performance($user),
+            'monthly'     => $this->data->monthlyIntake($user),
+            'disposal'    => $this->data->monthlyDisposal($user),
+            'litigation'  => $this->data->litigationSummary($user),
+            'breaches'    => $this->data->breaches($user),
+            'objections'  => $this->data->objections(),
         ]);
     }
 }

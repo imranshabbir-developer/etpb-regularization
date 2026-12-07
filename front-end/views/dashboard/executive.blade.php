@@ -24,17 +24,6 @@
         'intakeLabel' => __('Submitted'),
         'disposalLabel' => __('Regularized'),
     ];
-    $ageChart = [
-        'labels' => collect($ageing)->map(fn ($b) => __($b['label']))->values(),
-        'values' => collect($ageing)->map(fn ($b) => (float) $b['amount'])->values(),
-        'label' => __('Outstanding'),
-        'money' => true,
-    ];
-    $districtChart = [
-        'labels' => $byDistrict->take(6)->map(fn ($d) => $d->district?->name ? __($d->district->name) : '—')->values(),
-        'values' => $byDistrict->take(6)->map(fn ($d) => (int) $d->total)->values(),
-        'label' => __('Cases'),
-    ];
     $attention = [
         'labels' => [__('Awaiting deposit'), __('Sub judice'), __('Objections'), __('Stays')],
         'values' => [
@@ -84,34 +73,6 @@
 
 <div class="grid-2 items-start gap-[1.15rem] mb-[1.15rem]">
     <div class="card">
-        <div class="card-head"><h3>{{ __('Intake vs disposal (12 months)') }}</h3></div>
-        <div class="card-body chart-card-body">
-            <div class="chart-frame">
-                <canvas data-etpb-chart="line-dual" data-etpb-source="exec-trend-data"
-                        aria-label="{{ __('Monthly intake and regularization') }}"></canvas>
-            </div>
-            <script type="application/json" id="exec-trend-data">@json($trend)</script>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="card-head"><h3>{{ __('Needs attention') }}</h3></div>
-        <div class="card-body chart-card-body">
-            <div class="chart-frame is-md">
-                <canvas data-etpb-chart="doughnut" data-etpb-source="exec-attention-data"
-                        aria-label="{{ __('Items needing attention') }}"></canvas>
-            </div>
-            <script type="application/json" id="exec-attention-data">@json($attention)</script>
-            <div class="btn-row mt-3">
-                <a href="{{ route('reports.executive') }}" class="btn btn-outline btn-sm">{{ __('Consolidated report') }}</a>
-                <a href="{{ route('reports.registers') }}" class="btn btn-ghost btn-sm">{{ __('Registers') }}</a>
-            </div>
-        </div>
-    </div>
-</div>
-
-<div class="grid-2 items-start gap-[1.15rem] mb-[1.15rem]">
-    <div class="card">
         <div class="card-head">
             <h3>{{ __('Deadline performance') }}</h3>
             @if ($p['assessment_overdue'] + $p['approval_overdue'] > 0)
@@ -139,6 +100,7 @@
                     @endif
                 </div>
             @endforeach
+            <p class="hint mb-0 mt-3">{{ __('Clause 10(i)(e) · Clause 3(ii)(d)') }}</p>
         </div>
         <div class="card-foot">
             <a href="{{ route('reports.glimpse') }}" class="btn btn-primary btn-sm">
@@ -148,59 +110,29 @@
     </div>
 
     <div class="card">
-        <div class="card-head"><h3>{{ __('Arrears ageing') }}</h3></div>
+        <div class="card-head"><h3>{{ __('Needs attention') }}</h3></div>
         <div class="card-body chart-card-body">
             <div class="chart-frame is-md">
-                <canvas data-etpb-chart="bar" data-etpb-source="exec-age-data"
-                        aria-label="{{ __('Outstanding arrears by age') }}"></canvas>
+                <canvas data-etpb-chart="doughnut" data-etpb-source="exec-attention-data"
+                        aria-label="{{ __('Items needing attention') }}"></canvas>
             </div>
-            <script type="application/json" id="exec-age-data">@json($ageChart)</script>
+            <script type="application/json" id="exec-attention-data">@json($attention)</script>
+            <div class="btn-row mt-3">
+                <a href="{{ route('reports.executive') }}" class="btn btn-outline btn-sm">{{ __('Consolidated report') }}</a>
+            </div>
         </div>
     </div>
 </div>
 
-<div class="card mb-[1.15rem]">
-    <div class="card-head"><h3>{{ __('Busiest districts') }}</h3></div>
-    <div class="card-body chart-card-body">
-        @if ($byDistrict->isEmpty())
-            <p class="muted mb-0">{{ __('No applications yet.') }}</p>
-        @else
-            <div class="chart-frame is-sm">
-                <canvas data-etpb-chart="hbar" data-etpb-source="exec-district-data"
-                        aria-label="{{ __('Cases by district') }}"></canvas>
-            </div>
-            <script type="application/json" id="exec-district-data">@json($districtChart)</script>
-        @endif
-    </div>
-</div>
-
-@if ($recent->isNotEmpty())
 <div class="card">
-    <div class="card-head">
-        <h3>{{ __('Recent activity') }}</h3>
-        <div class="card-actions">
-            <a href="{{ route('applications.index') }}" class="btn btn-outline btn-sm">{{ __('All') }}</a>
+    <div class="card-head"><h3>{{ __('Intake vs disposal (12 months)') }}</h3></div>
+    <div class="card-body chart-card-body">
+        <div class="chart-frame">
+            <canvas data-etpb-chart="line-dual" data-etpb-source="exec-trend-data"
+                    aria-label="{{ __('Monthly intake and regularization') }}"></canvas>
         </div>
-    </div>
-    <div class="table-wrap border-0 rounded-none">
-        <table class="data">
-            <thead>
-            <tr><th>{{ __('Application') }}</th><th>{{ __('Applicant') }}</th><th>{{ __('District') }}</th><th>{{ __('Status') }}</th><th>{{ __('Updated') }}</th></tr>
-            </thead>
-            <tbody>
-            @foreach ($recent->take(5) as $app)
-                <tr>
-                    <td class="nowrap"><a href="{{ route('applications.show', $app) }}">{{ $app->application_no }}</a></td>
-                    <td>{{ $app->applicant?->full_name }}</td>
-                    <td>{{ __($app->district?->name ?? '') }}</td>
-                    <td><span class="badge badge-{{ $app->statusTone() }}">{{ __($app->statusLabel()) }}</span></td>
-                    <td class="nowrap faint">{{ $app->updated_at?->diffForHumans() }}</td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table>
+        <script type="application/json" id="exec-trend-data">@json($trend)</script>
     </div>
 </div>
-@endif
 
 @endsection

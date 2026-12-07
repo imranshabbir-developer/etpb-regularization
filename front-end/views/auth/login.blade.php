@@ -148,7 +148,5 @@
     });
 })();
 </script>
-
-@include('partials.promo-modal')
 </body>
 </html>

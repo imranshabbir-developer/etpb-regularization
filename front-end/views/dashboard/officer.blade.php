@@ -7,24 +7,6 @@
 
 @php
     $first = auth()->user()->greetingName();
-    $officerStageData = [
-        'labels' => $byStatus->keys()->map(fn ($s) => __($labels[$s] ?? $s))->values(),
-        'values' => $byStatus->values()->map(fn ($n) => (int) $n)->values(),
-        'centerLabel' => __('Cases'),
-    ];
-    $queueNumeric = collect($work)->filter(fn ($t) => is_numeric($t['value']))->values();
-    $queueBar = [
-        'labels' => $queueNumeric->map(fn ($t) => __($t['label']))->values(),
-        'values' => $queueNumeric->map(fn ($t) => (int) $t['value'])->values(),
-        'label' => __('Queue load'),
-    ];
-    $trend = [
-        'labels' => $monthly->keys()->values(),
-        'intake' => $monthly->values()->values(),
-        'disposal' => $disposal->values()->values(),
-        'intakeLabel' => __('Submitted'),
-        'disposalLabel' => __('Regularized'),
-    ];
 @endphp
 
 <div class="page-head">
@@ -46,47 +28,6 @@
             </a>
         @endforeach
     </div>
-@endif
-
-<div class="grid-2 items-start gap-[1.15rem] mb-[1.15rem]">
-    <div class="card">
-        <div class="card-head"><h3>{{ __('Intake vs regularized') }}</h3></div>
-        <div class="card-body chart-card-body">
-            <div class="chart-frame is-md">
-                <canvas data-etpb-chart="line-dual" data-etpb-source="officer-trend-data"
-                        aria-label="{{ __('Monthly intake and regularization') }}"></canvas>
-            </div>
-            <script type="application/json" id="officer-trend-data">@json($trend)</script>
-        </div>
-    </div>
-
-    <div class="card">
-        <div class="card-head"><h3>{{ __('Caseload by stage') }}</h3></div>
-        <div class="card-body chart-card-body">
-            @if ($byStatus->isEmpty())
-                <p class="muted mb-0">{{ __('No applications yet.') }}</p>
-            @else
-                <div class="chart-frame is-md">
-                    <canvas data-etpb-chart="doughnut" data-etpb-source="officer-stage-data"
-                            aria-label="{{ __('Caseload by stage') }}"></canvas>
-                </div>
-                <script type="application/json" id="officer-stage-data">@json($officerStageData)</script>
-            @endif
-        </div>
-    </div>
-</div>
-
-@if ($queueNumeric->isNotEmpty())
-<div class="card mb-[1.15rem]">
-    <div class="card-head"><h3>{{ __('Work queues at a glance') }}</h3></div>
-    <div class="card-body chart-card-body">
-        <div class="chart-frame is-sm">
-            <canvas data-etpb-chart="hbar" data-etpb-source="officer-queue-data"
-                    aria-label="{{ __('Work queue volumes') }}"></canvas>
-        </div>
-        <script type="application/json" id="officer-queue-data">@json($queueBar)</script>
-    </div>
-</div>
 @endif
 
 <div class="card">

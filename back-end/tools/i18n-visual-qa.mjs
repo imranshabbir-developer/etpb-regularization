@@ -112,7 +112,6 @@ async function setLocale(page, locale) {
 async function signIn(page, email, password) {
     await page.goto(`${BASE}/login`, { waitUntil: 'networkidle0' });
     await page.evaluate((e, p) => {
-        document.getElementById('etpbPromoModal')?.remove();
         document.getElementById('email').value = e;
         document.getElementById('password').value = p;
     }, email, password);
@@ -124,10 +123,6 @@ async function signIn(page, email, password) {
         const err = await page.evaluate(() => document.querySelector('.alert-danger')?.innerText || '');
         throw new Error(`Sign-in failed for ${email}: ${err}`);
     }
-    await page.evaluate(() => {
-        const m = document.getElementById('etpbPromoModal');
-        if (m) m.remove();
-    });
 }
 
 async function signOut(page) {

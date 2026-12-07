@@ -1692,11 +1692,6 @@ html[dir="rtl"] [data-icon="logout"],
 html[dir="rtl"] .dir-arrow { transform: scaleX(-1); display: inline-block; }
 html[dir="rtl"] .help-msg-you { border-bottom-right-radius: .75rem; border-bottom-left-radius: .125rem; }
 html[dir="rtl"] .help-msg-bot { border-bottom-left-radius: .75rem; border-bottom-right-radius: .125rem; }
-html[dir="rtl"] .promo-modal-close { right: auto; left: -.55rem; }
-@media (max-width: 640px) {
-  html[dir="rtl"] .promo-modal-close { left: .35rem; }
-}
-
 /* Sign-in screen. */
 html[dir="rtl"] .login-role-rail { right: auto; left: .75rem; }
 html[dir="rtl"] .login-role-chip:hover,

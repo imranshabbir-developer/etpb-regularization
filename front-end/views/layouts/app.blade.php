@@ -115,10 +115,6 @@
 
 @include('partials.help-widget')
 
-@if (request()->routeIs('dashboard'))
-    @include('partials.promo-modal')
-@endif
-
 <script>
 (function () {
     // ---- theme (light / dark) ---------------------------------------------
