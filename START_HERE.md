@@ -81,7 +81,7 @@ php tools/verify-seed.php
 
 - 16 migrations → full schema  
 - 9 officer accounts (incl. Secretary) + 3 public applicants  
-- ~26 applications across workflow stages  
+- 18 applications across workflow stages (15 officer demo cases + 3 public applicant cases)  
 - SLA breach examples for Chairman reports  
 - Charts load after `npm run build` (done by setup script)
 
