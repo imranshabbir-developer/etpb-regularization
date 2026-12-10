@@ -10,7 +10,41 @@
     <p class="lede">{{ __('Everything you have filed, and where each one stands.') }}</p>
 </div>
 
-@if ($applications->isEmpty())
+@if ($requests->isNotEmpty())
+    <div class="card">
+        <div class="card-head">
+            <h3>{{ __('Particulars sent to the office') }}</h3>
+            <span class="badge badge-neutral">{{ $requests->count() }}</span>
+        </div>
+        <div class="card-body tight">
+            @foreach ($requests as $req)
+                <div class="request-row">
+                    <div class="min-w-0">
+                        <strong class="tabular-nums">{{ $req->reference_no }}</strong>
+                        <span class="badge badge-{{ $req->statusTone() }}">{{ __($req->statusLabel()) }}</span>
+                        <div class="faint text-[.8rem]">
+                            {{ __($req->district?->name ?? '') }} &middot; {{ __('sent :time', ['time' => $req->created_at->diffForHumans()]) }}
+                        </div>
+                    </div>
+                    @if ($req->isOpen())
+                        <a href="{{ route('apply.requests.resume', $req) }}" class="btn btn-outline btn-sm">
+                            {{ __('Fill in the rest myself') }}
+                        </a>
+                    @endif
+                </div>
+                @if (! $loop->last)<hr class="divider my-1">@endif
+            @endforeach
+        </div>
+    </div>
+@endif
+
+@if ($applications->isEmpty() && $requests->isNotEmpty())
+    <div class="btn-row mb-4 mt-4">
+        <a href="{{ route('apply.start') }}" class="btn btn-ghost">
+            @include('partials.icon', ['name' => 'plus']) {{ __('Start another application') }}
+        </a>
+    </div>
+@elseif ($applications->isEmpty())
     <div class="card">
         <div class="empty">
             @include('partials.icon', ['name' => 'empty'])
@@ -21,7 +55,7 @@
         </div>
     </div>
 @else
-    <div class="btn-row mb-4">
+    <div class="btn-row mb-4 {{ $requests->isNotEmpty() ? 'mt-4' : '' }}">
         <a href="{{ route('apply.start') }}" class="btn btn-primary">
             @include('partials.icon', ['name' => 'plus']) {{ __('Start another application') }}
         </a>

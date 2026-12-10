@@ -4,12 +4,13 @@
   One-shot setup for ETPB Regularization on a fresh Windows / XAMPP laptop.
 
 .DESCRIPTION
-  After cloning from GitHub, run this once. It:
-  - copies .env.example -> .env
+  Run after cloning, and again after every git pull. It:
+  - copies .env.example -> .env (only if missing)
   - creates MySQL databases
   - composer install + npm install
-  - php artisan key:generate
-  - migrate:fresh --seed  (full schema + all demo records + login accounts)
+  - php artisan key:generate (only if APP_KEY is empty)
+  - loads database\snapshot (the data saved by save-data.bat) if present,
+    otherwise migrate:fresh --seed (full schema + all demo records + login accounts)
   - npm run build
   - storage:link + cache clear
   - writes deploy/apache-etpb.local.conf with THIS machine's path
@@ -85,7 +86,9 @@ try {
     $DbUser = 'root'
     $DbPass = ''
     $DbHost = '127.0.0.1'
+    $DbPort = '3306'
     foreach ($line in Get-Content '.env') {
+        if ($line -match '^\s*DB_PORT=(.*)$') { $DbPort = $Matches[1].Trim().Trim('"') }
         if ($line -match '^\s*DB_DATABASE=(.*)$') { $DbName = $Matches[1].Trim().Trim('"') }
         if ($line -match '^\s*DB_USERNAME=(.*)$') { $DbUser = $Matches[1].Trim().Trim('"') }
         if ($line -match '^\s*DB_PASSWORD=(.*)$') { $DbPass = $Matches[1].Trim().Trim('"') }
@@ -93,12 +96,12 @@ try {
     }
 
     if (Test-Path $Mysql) {
-        Write-Host "Ensuring MySQL databases exist on $DbHost..." -ForegroundColor Green
+        Write-Host "Ensuring MySQL databases exist on ${DbHost}:${DbPort}..." -ForegroundColor Green
         $passArg = @()
-        if ($DbPass -ne '') { $passArg = @("-p$DbPass") }
-        & $Mysql -h $DbHost -u $DbUser @passArg -e "CREATE DATABASE IF NOT EXISTS ``$DbName`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-        if ($LASTEXITCODE -ne 0) { throw 'Could not create MySQL database. Is MySQL running in XAMPP?' }
-        & $Mysql -h $DbHost -u $DbUser @passArg -e "CREATE DATABASE IF NOT EXISTS ``etpb_regularization_test`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        if ($DbPass -ne '') { $passArg = @("--password=$DbPass") }
+        & $Mysql "--host=$DbHost" "--port=$DbPort" "--user=$DbUser" @passArg -e "CREATE DATABASE IF NOT EXISTS ``$DbName`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        if ($LASTEXITCODE -ne 0) { throw 'Could not create MySQL database. Is MySQL running, and is DB_PASSWORD in back-end/.env correct?' }
+        & $Mysql "--host=$DbHost" "--port=$DbPort" "--user=$DbUser" @passArg -e "CREATE DATABASE IF NOT EXISTS ``etpb_regularization_test`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
     } else {
         Write-Host 'mysql.exe not found — create database etpb_regularization in phpMyAdmin if migrate fails.' -ForegroundColor Yellow
     }
@@ -125,17 +128,28 @@ try {
     }
     if ($LASTEXITCODE -ne 0) { throw 'composer install failed' }
 
-    Write-Host 'Generating APP_KEY...' -ForegroundColor Green
-    & $Php artisan key:generate --force
-    if ($LASTEXITCODE -ne 0) { throw 'key:generate failed' }
+    # Re-running after a pull must not change the key, or everyone is signed out.
+    if (-not (Select-String -Path '.env' -Pattern '^\s*APP_KEY=\S+' -Quiet)) {
+        Write-Host 'Generating APP_KEY...' -ForegroundColor Green
+        & $Php artisan key:generate --force
+        if ($LASTEXITCODE -ne 0) { throw 'key:generate failed' }
+    }
 
-    Write-Host 'migrate:fresh --seed (schema + ALL demo data + login accounts)...' -ForegroundColor Green
-    & $Php artisan migrate:fresh --seed --force
-    if ($LASTEXITCODE -ne 0) { throw 'migrate:fresh --seed failed' }
+    $Snapshot = Join-Path $Root 'database\snapshot\manifest.json'
+    if (Test-Path $Snapshot) {
+        Write-Host 'Loading saved data from database\snapshot (records, accounts, uploaded files)...' -ForegroundColor Green
+        Write-Host 'Records already on this laptop are backed up first, under back-end\storage\app\private\db-backups' -ForegroundColor Yellow
+        & $Php artisan etpb:data-import --force
+        if ($LASTEXITCODE -ne 0) { throw 'loading database\snapshot failed' }
+    } else {
+        Write-Host 'migrate:fresh --seed (schema + ALL demo data + login accounts)...' -ForegroundColor Green
+        & $Php artisan migrate:fresh --seed --force
+        if ($LASTEXITCODE -ne 0) { throw 'migrate:fresh --seed failed' }
+    }
 
-    Write-Host 'Verifying seed data...' -ForegroundColor Green
+    Write-Host 'Verifying data...' -ForegroundColor Green
     & $Php tools\verify-seed.php
-    if ($LASTEXITCODE -ne 0) { throw 'seed verification failed' }
+    if ($LASTEXITCODE -ne 0) { throw 'data verification failed' }
 
     Write-Host 'npm install + build...' -ForegroundColor Green
     npm install --ignore-scripts
@@ -205,8 +219,8 @@ Listen 8080
     Write-Host '    sohan.lal@example.com      / Sohan#Portal2026'
     Write-Host ''
     Write-Host 'Demo walkthrough: docs\DEMO_FLOW_GUIDE.md'
-    Write-Host 'Database was fully seeded (officers + applicants + demo cases + charts assets).'
-    Write-Host 'To wipe and reload later:  php artisan migrate:fresh --seed --force'
+    Write-Host 'Before you push from this laptop, double-click save-data.bat so the next pull gets your data.'
+    Write-Host 'To go back to the original demo data:  php artisan migrate:fresh --seed --force'
     Write-Host ''
 }
 finally {

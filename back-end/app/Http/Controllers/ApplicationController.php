@@ -6,6 +6,7 @@ use App\Models\Applicant;
 use App\Models\Application;
 use App\Models\District;
 use App\Models\DocumentType;
+use App\Models\IntakeRequest;
 use App\Models\Property;
 use App\Services\AreaConversionService;
 use App\Services\ArrearsService;
@@ -158,11 +159,13 @@ class ApplicationController extends Controller
                 'created_by'    => $user->id,
             ]);
 
+            $areaMode = $data['area_mode'] ?? 'SINGLE';
+
             $property->areas()->create([
                 'unit_profile_id'    => $profileId,
-                'entry_mode'         => $data['area_mode'],
-                'entered_unit_code'  => $data['area_mode'] === 'SINGLE' ? $data['area_unit'] : null,
-                'entered_value'      => $data['area_mode'] === 'SINGLE' ? $data['area_value'] : null,
+                'entry_mode'         => $areaMode,
+                'entered_unit_code'  => $areaMode === 'SINGLE' ? ($data['area_unit'] ?? null) : null,
+                'entered_value'      => $areaMode === 'SINGLE' ? ($data['area_value'] ?? null) : null,
                 'acres'              => $data['acres'] ?? null,
                 'kanals'             => $data['kanals'] ?? null,
                 'marlas'             => $data['marlas'] ?? null,
@@ -171,6 +174,7 @@ class ApplicationController extends Controller
                 'square_feet_direct' => $data['square_feet'] ?? null,
                 'area_sqft'          => $converted['sqft'],
                 'covered_area_sqft'  => $data['covered_area_sqft'] ?? null,
+                'open_area_sqft'     => $data['open_area_sqft'] ?? null,
                 'conversion_trace'   => $converted['trace'],
                 'is_current'         => true,
                 'created_by'         => $user->id,
@@ -203,7 +207,9 @@ class ApplicationController extends Controller
                 'possession_nature'       => $data['possession_nature'],
                 'possession_description'  => $data['possession_description'] ?? null,
                 'date_of_judicial_verdict' => $data['date_of_judicial_verdict'] ?? null,
+                'court_name'              => $data['court_name'] ?? null,
                 'judicial_reference'      => $data['judicial_reference'] ?? null,
+                'judgment_gist'           => $data['judgment_gist'] ?? null,
                 'arrears_from'            => $assessment['arrears_from'],
                 'arrears_from_basis'      => $assessment['arrears_from_basis'],
                 'is_eligible'             => $assessment['is_eligible'],
@@ -247,7 +253,11 @@ class ApplicationController extends Controller
             'districtOfficer:id,name', 'administrator:id,name',
         ]);
 
-        $nextStates = collect($this->workflow->allowedFrom($application->status))
+        $graphNext = $this->workflow->allowedFrom($application->status);
+
+        $nextStates = collect($graphNext)
+            ->filter(fn ($to) => WorkflowService::userMayPerform($request->user(), $application->status, $to))
+            ->values()
             ->map(fn ($to) => [
                 'to'    => $to,
                 'label' => __(WorkflowService::LABELS[$to] ?? $to),
@@ -258,6 +268,8 @@ class ApplicationController extends Controller
         return view('applications.show', [
             'application'  => $application,
             'nextStates'   => $nextStates,
+            'isClosed'     => $graphNext === [],
+            'intakeRef'    => IntakeRequest::where('application_id', $application->id)->value('reference_no'),
             'milestones'   => $this->rent->milestoneTable($application->id),
             'arrears'      => $this->arrears->summary($application->id),
             'clearance'    => $this->arrears->clearanceStatus($application->id),
@@ -277,6 +289,12 @@ class ApplicationController extends Controller
         ]);
 
         $user = $request->user();
+
+        if (! WorkflowService::userMayPerform($user, $application->status, $data['to'])) {
+            abort(403, __('Your role cannot move this application to ":stage".', [
+                'stage' => __(WorkflowService::LABELS[$data['to']] ?? $data['to']),
+            ]));
+        }
 
         try {
             $this->workflow->transition(
@@ -389,8 +407,8 @@ class ApplicationController extends Controller
     /** @return array<string, mixed> */
     private function areaComponents(array $data): array
     {
-        if ($data['area_mode'] === 'SINGLE') {
-            return [$data['area_unit'] => $data['area_value']];
+        if (($data['area_mode'] ?? 'SINGLE') === 'SINGLE') {
+            return [($data['area_unit'] ?? 'SQFT') => $data['area_value'] ?? null];
         }
 
         return array_filter([

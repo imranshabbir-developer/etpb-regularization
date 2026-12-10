@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -126,6 +127,53 @@ class WorkflowService
             self::REJECTED            => [],
             self::REJECTED_INELIGIBLE => [],
         ];
+    }
+
+    /**
+     * Who may make each move by hand from the case file — the desk the Scheme
+     * and the role matrix give it to. Holding any one code is enough. Moves
+     * made inside a module (fixing rent, issuing a notice, recording an
+     * approval) call transition() directly and are gated by their own routes.
+     */
+    public const TRANSITION_PERMISSIONS = [
+        self::SUBMITTED              => ['applications.submit'],
+        self::FEE_VERIFICATION       => ['fee.verify', 'applications.scrutinise'],
+        self::SCRUTINY               => ['applications.scrutinise'],
+        self::RETURNED_DEFICIENT     => ['applications.return_deficient'],
+        self::REJECTED_INELIGIBLE    => ['applications.reject_ineligible'],
+        self::SITE_INSPECTION        => ['applications.scrutinise', 'litigation.manage'],
+        self::SUB_JUDICE             => ['litigation.manage'],
+        self::ASSESSMENT_PROPOSED    => ['assessment.propose'],
+        self::NOTICE_ISSUED          => ['notices.issue'],
+        self::OBJECTION_WINDOW       => ['notices.issue'],
+        self::HEARING                => ['hearings.schedule'],
+        self::RENT_FIXED             => ['assessment.fix_rent'],
+        self::ARREARS_COMPUTED       => ['arrears.generate'],
+        self::PENDING_ADMIN_APPROVAL => ['approvals.do_decision'],
+        self::APPROVED               => ['approvals.administrator'],
+        self::REMANDED               => ['approvals.administrator', 'approvals.remand'],
+        self::REJECTED               => ['approvals.administrator'],
+        self::AGREEMENT_EXECUTION    => ['agreements.execute'],
+        self::REGULARIZED            => ['orders.issue'],
+    ];
+
+    /** @return array<int, string> */
+    public static function permissionsFor(string $from, string $to): array
+    {
+        // A case parked as sub judice is closed by the District Officer once
+        // the court has decided against the occupant.
+        if ($from === self::SUB_JUDICE && $to === self::REJECTED) {
+            return ['applications.reject_ineligible', 'approvals.administrator'];
+        }
+
+        return self::TRANSITION_PERMISSIONS[$to] ?? [];
+    }
+
+    public static function userMayPerform(User $user, string $from, string $to): bool
+    {
+        $codes = self::permissionsFor($from, $to);
+
+        return $codes !== [] && $user->hasAnyPermission(...$codes);
     }
 
     /**

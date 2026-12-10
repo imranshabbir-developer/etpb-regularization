@@ -15,3 +15,22 @@
         </li>
     @endforeach
 </ol>
+
+@if (! empty($intake))
+    <div class="alert alert-info">
+        @include('partials.icon', ['name' => 'info'])
+        <div>
+            <p class="mb-0">
+                @if ($intake->user_id === auth()->id())
+                    {{ __('Your particulars (request :ref) are already with the district office. You are now filling in the rest yourself.', ['ref' => $intake->reference_no]) }}
+                @else
+                    {{ __('Completing request :ref for :name — :contact.', [
+                        'ref' => $intake->reference_no,
+                        'name' => $intake->applicant?->full_name,
+                        'contact' => $intake->applicant?->contact,
+                    ]) }}
+                @endif
+            </p>
+        </div>
+    </div>
+@endif

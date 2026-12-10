@@ -17,7 +17,11 @@
     <div class="soft-panel">
         <p>
             <strong>{{ __('Start with the basics.') }}</strong>
-            {{ __('You only need about 8–10 essential particulars (who you are, where the property is, when possession began, geo pin, and biometric). Leave anything you do not know blank — office staff can sit with you later and complete the rest on the one-window desk. Progress is saved between steps.') }}
+            @if (auth()->user()->isApplicant())
+                {{ __('Only your own particulars are needed to begin. After step 1 you can send them straight to the district office — an officer will call you and fill in the rest with you — or carry on and complete all six steps yourself. Progress is saved between steps.') }}
+            @else
+                {{ __('You only need about 8–10 essential particulars (who you are, where the property is, when possession began, geo pin, and biometric). Leave anything you do not know blank — office staff can sit with you later and complete the rest on the one-window desk. Progress is saved between steps.') }}
+            @endif
         </p>
     </div>
 
@@ -31,6 +35,30 @@
                 <a href="{{ $resumeRoute }}" class="btn btn-primary">
                     {{ __('Continue where I left off') }} @include('partials.icon', ['name' => 'arrow-right'])
                 </a>
+            </div>
+        </div>
+    @endif
+
+    @if ($openRequests->isNotEmpty())
+        <div class="card">
+            <div class="card-head"><h3>{{ __('Your particulars are with the office') }}</h3></div>
+            <div class="card-body">
+                @foreach ($openRequests as $req)
+                    <div class="request-row">
+                        <div>
+                            <strong class="tabular-nums">{{ $req->reference_no }}</strong>
+                            <span class="badge badge-{{ $req->statusTone() }}">{{ __($req->statusLabel()) }}</span>
+                            <div class="faint text-[.8rem]">
+                                {{ __($req->district?->name ?? '') }} &middot; {{ __('sent :time', ['time' => $req->created_at->diffForHumans()]) }}
+                            </div>
+                        </div>
+                        <a href="{{ route('apply.requests.resume', $req) }}" class="btn btn-outline btn-sm">
+                            {{ __('Fill in the rest myself') }}
+                        </a>
+                    </div>
+                    @if (! $loop->last)<hr class="divider">@endif
+                @endforeach
+                <p class="hint mt-2 mb-0">{{ __('An officer will call you. You do not need to send your particulars again.') }}</p>
             </div>
         </div>
     @endif

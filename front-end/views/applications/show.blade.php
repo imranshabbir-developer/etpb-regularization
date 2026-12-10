@@ -42,6 +42,8 @@
                 ? __('Assessment overdue by :days day(s)', ['days' => abs($days)])
                 : __('Assessment due in :days day(s)', ['days' => $days]);
         };
+
+        $openObjections = $a->objections->whereIn('status', ['FILED', 'UNDER_HEARING'])->count();
     @endphp
 
     <div class="page-head">
@@ -66,11 +68,10 @@
             @elseif ($poss)
                 <span class="badge badge-danger">{{ __('Ineligible — Clause 3(ii)(a)') }}</span>
             @endif
+            @if (! empty($intakeRef))
+                <span class="badge badge-neutral" title="{{ __('Particulars first sent from step 1') }}">{{ __('From request :ref', ['ref' => $intakeRef]) }}</span>
+            @endif
         </div>
-    </div>
-
-    <div class="soft-panel">
-        <p><strong>{{ __('This is the main case page.') }}</strong> {{ __('Use the quick links below to open documents, deposit, rent assessment, objections, litigation, arrears, completion, and reports for this application.') }}</p>
     </div>
 
     {{-- ---------- Module navigation ---------- --}}
@@ -100,8 +101,8 @@
                 @can('do', 'notices.view')
                     <a href="{{ route('due-process.index', $a) }}" class="btn btn-outline btn-sm">
                         @include('partials.icon', ['name' => 'inbox']) {{ __('Notices & objections') }}
-                        @if ($a->objections->whereIn('status', ['FILED', 'UNDER_HEARING'])->count())
-                            <span class="badge badge-warn">{{ $a->objections->whereIn('status', ['FILED', 'UNDER_HEARING'])->count() }}</span>
+                        @if ($openObjections)
+                            <span class="badge badge-warn">{{ $openObjections }}</span>
                         @endif
                     </a>
                 @endcan
@@ -128,13 +129,18 @@
                         @endif
                     </a>
                 @endcan
+                @can('do', 'records.correct')
+                    <a href="{{ route('corrections.edit', $a) }}" class="btn btn-outline btn-sm">
+                        @include('partials.icon', ['name' => 'cog']) {{ __('Correct record') }}
+                    </a>
+                @endcan
             </div>
         </div>
     </div>
 
     {{-- ---------- Statutory clocks ---------- --}}
     @if ($assessmentSla['applies'] || $approvalSla['applies'])
-        <div class="tiles">
+        <div class="tiles mt-[1.15rem]">
             @if ($assessmentSla['applies'])
                 <div class="tile {{ $assessmentSla['tone'] === 'danger' ? 'is-danger' : ($assessmentSla['tone'] === 'warn' ? 'is-warn' : '') }}">
                     <div class="tile-label">{{ __('Assessment deadline') }} <span class="clause">{{ __('Cl. 10(i)(e)') }}</span></div>
@@ -165,8 +171,34 @@
         </div>
     @endif
 
-    <div class="grid-2" style="gap:1.15rem;align-items:start">
-        <div>
+    <div class="grid gap-[1.15rem] items-start mt-[1.15rem] lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div class="min-w-0 tabs mb-0" data-tabs="case-file">
+            <div class="tab-list" role="tablist" aria-label="{{ __('Case file') }}">
+                <button type="button" role="tab" class="tab" id="tab-case-details" aria-controls="panel-case-details" aria-selected="true">
+                    {{ __('Details') }}
+                </button>
+                <button type="button" role="tab" class="tab" id="tab-case-rent" aria-controls="panel-case-rent" aria-selected="false">
+                    {{ __('Rent') }}
+                </button>
+                <button type="button" role="tab" class="tab" id="tab-case-arrears" aria-controls="panel-case-arrears" aria-selected="false">
+                    {{ __('Arrears') }}
+                    @if ((float) $arrears['balance'] > 0)<span class="badge badge-warn">!</span>@endif
+                </button>
+                <button type="button" role="tab" class="tab" id="tab-case-evidence" aria-controls="panel-case-evidence" aria-selected="false">
+                    {{ __('Evidence') }} <span class="badge badge-neutral">{{ $a->documents->count() }}</span>
+                </button>
+                @if ($a->litigations->isNotEmpty())
+                    <button type="button" role="tab" class="tab" id="tab-case-litigation" aria-controls="panel-case-litigation" aria-selected="false">
+                        {{ __('Litigation') }} <span class="badge badge-warn">{{ $a->litigations->count() }}</span>
+                    </button>
+                @endif
+                <button type="button" role="tab" class="tab" id="tab-case-timeline" aria-controls="panel-case-timeline" aria-selected="false">
+                    {{ __('Case timeline') }}
+                </button>
+            </div>
+
+            {{-- ---------- Details: applicant, property, possession ---------- --}}
+            <div class="tab-panel" role="tabpanel" id="panel-case-details" aria-labelledby="tab-case-details">
             {{-- ---------- Applicant ---------- --}}
             <div class="card">
                 <div class="card-head"><h3>{{ __('Applicant') }}</h3></div>
@@ -297,8 +329,10 @@
                     </div>
                 </div>
             @endif
+            </div>
 
             {{-- ---------- Rent milestone grid ---------- --}}
+            <div class="tab-panel" role="tabpanel" id="panel-case-rent" aria-labelledby="tab-case-rent" hidden>
             <div class="card">
                 <div class="card-head">
                     <h3>{{ __('Rent assessment') }}</h3>
@@ -350,57 +384,10 @@
                     </div>
                 @endif
             </div>
-        </div>
-
-        <div>
-            {{-- ---------- Actions ---------- --}}
-            <div class="card">
-                <div class="card-head"><h3>{{ __('What can happen next') }}</h3></div>
-                <div class="card-body">
-                    <p class="hint mt-0">
-                        {{ __('Available actions are enabled below. If an action is blocked, the system explains why.') }}
-                    </p>
-                    @forelse ($nextStates as $state)
-                        <form method="POST" action="{{ route('applications.transition', $a) }}" class="mb-0">
-                            @csrf
-                            <input type="hidden" name="to" value="{{ $state['to'] }}">
-
-                            @if ($state['check']['allowed'])
-                                <div class="field">
-                                    <label for="remarks_{{ $state['to'] }}">{{ __('Remarks (optional unless office policy requires them)') }}</label>
-                                    <textarea id="remarks_{{ $state['to'] }}" name="remarks" class="textarea"
-                                              style="min-height:64px" maxlength="2000"></textarea>
-                                </div>
-                                <button class="btn btn-primary" type="submit" style="width:100%">
-                                    @include('partials.icon', ['name' => 'check'])
-                                    {{ __('Move to :stage', ['stage' => __($state['label'])]) }}
-                                </button>
-                            @else
-                                <button class="btn btn-outline" type="button" aria-disabled="true" style="width:100%">
-                                    {{ __('Move to :stage', ['stage' => __($state['label'])]) }}
-                                </button>
-                                <div class="alert alert-warn mt-1" style="margin-bottom:0">
-                                    @include('partials.icon', ['name' => 'alert'])
-                                    <div>
-                                        <ul style="margin:0;padding-inline-start:1.05rem">
-                                            @foreach ($state['check']['reasons'] as $reason)
-                                                <li>{{ $reason }}</li>
-                                            @endforeach
-                                        </ul>
-                                    </div>
-                                </div>
-                            @endif
-                        </form>
-                        @if (! $loop->last)<hr class="divider">@endif
-                    @empty
-                        <p class="muted mb-0">
-                            {{ __('This application is closed. No further transitions are available.') }}
-                        </p>
-                    @endforelse
-                </div>
             </div>
 
             {{-- ---------- Arrears ---------- --}}
+            <div class="tab-panel" role="tabpanel" id="panel-case-arrears" aria-labelledby="tab-case-arrears" hidden>
             <div class="card">
                 <div class="card-head">
                     <h3>{{ __('Arrears summary') }}</h3>
@@ -420,11 +407,13 @@
                     </div>
                 </div>
             </div>
+            </div>
 
             {{-- ---------- Evidence ---------- --}}
+            <div class="tab-panel" role="tabpanel" id="panel-case-evidence" aria-labelledby="tab-case-evidence" hidden>
             <div class="card">
-                    <div class="card-head">
-                        <h3>{{ __('Evidence checklist') }}</h3>
+                <div class="card-head">
+                    <h3>{{ __('Evidence checklist') }}</h3>
                     <span class="badge badge-neutral">{{ $a->documents->count() }}</span>
                 </div>
                 <div class="card-body tight">
@@ -462,9 +451,11 @@
                     </table>
                 </div>
             </div>
+            </div>
 
             {{-- ---------- Litigation ---------- --}}
             @if ($a->litigations->isNotEmpty())
+                <div class="tab-panel" role="tabpanel" id="panel-case-litigation" aria-labelledby="tab-case-litigation" hidden>
                 <div class="card">
                     <div class="card-head"><h3>{{ __('Litigation') }}</h3></div>
                     <div class="card-body">
@@ -483,11 +474,13 @@
                         @endforeach
                     </div>
                 </div>
+                </div>
             @endif
 
             {{-- ---------- History ---------- --}}
+            <div class="tab-panel" role="tabpanel" id="panel-case-timeline" aria-labelledby="tab-case-timeline" hidden>
             <div class="card">
-                    <div class="card-head"><h3>{{ __('Case timeline') }}</h3></div>
+                <div class="card-head"><h3>{{ __('Case timeline') }}</h3></div>
                 <div class="card-body">
                     <ul class="timeline">
                         @foreach ($a->history as $h)
@@ -505,6 +498,64 @@
                             </li>
                         @endforeach
                     </ul>
+                </div>
+            </div>
+            </div>
+        </div>
+
+        {{-- ---------- Actions ---------- --}}
+        <div class="lg:sticky lg:top-4">
+            <div class="card">
+                <div class="card-head"><h3>{{ __('What can happen next') }}</h3></div>
+                <div class="card-body">
+                    @forelse ($nextStates as $state)
+                        @if ($loop->first)
+                            <p class="hint mt-0">
+                                {{ __('Available actions are enabled below. If an action is blocked, the system explains why.') }}
+                            </p>
+                        @endif
+                        <form method="POST" action="{{ route('applications.transition', $a) }}" class="mb-0">
+                            @csrf
+                            <input type="hidden" name="to" value="{{ $state['to'] }}">
+
+                            @if ($state['check']['allowed'])
+                                <div class="field">
+                                    <label for="remarks_{{ $state['to'] }}">{{ __('Remarks (optional unless office policy requires them)') }}</label>
+                                    <textarea id="remarks_{{ $state['to'] }}" name="remarks" class="textarea"
+                                              style="min-height:64px" maxlength="2000"></textarea>
+                                </div>
+                                <button class="btn btn-primary" type="submit" style="width:100%">
+                                    @include('partials.icon', ['name' => 'check'])
+                                    {{ __('Move to :stage', ['stage' => __($state['label'])]) }}
+                                </button>
+                            @else
+                                <button class="btn btn-outline" type="button" aria-disabled="true" style="width:100%">
+                                    {{ __('Move to :stage', ['stage' => __($state['label'])]) }}
+                                </button>
+                                <div class="alert alert-warn mt-1" style="margin-bottom:0">
+                                    @include('partials.icon', ['name' => 'alert'])
+                                    <div>
+                                        <ul style="margin:0;padding-inline-start:1.05rem">
+                                            @foreach ($state['check']['reasons'] as $reason)
+                                                <li>{{ $reason }}</li>
+                                            @endforeach
+                                        </ul>
+                                    </div>
+                                </div>
+                            @endif
+                        </form>
+                        @if (! $loop->last)<hr class="divider">@endif
+                    @empty
+                        <p class="muted mb-0">
+                            @if ($isClosed)
+                                {{ __('This application is closed. No further transitions are available.') }}
+                            @elseif (auth()->user()->isApplicant())
+                                {{ __('The next step is with the office. You will see it here as soon as the case moves.') }}
+                            @else
+                                {{ __('No action at this stage is assigned to your role.') }}
+                            @endif
+                        </p>
+                    @endforelse
                 </div>
             </div>
         </div>

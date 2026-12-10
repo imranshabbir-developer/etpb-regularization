@@ -350,7 +350,7 @@
                     <hr class="divider">
                 @endforeach
 
-                @if ((float) $summary['balance'] > 0 && $remissions->where('status', 'PROPOSED')->isEmpty())
+                @if ((float) $summary['balance'] > 0 && $remissions->where('status', 'PROPOSED')->isEmpty() && auth()->user()->hasPermission('arrears.generate'))
                     <form method="POST" action="{{ route('arrears.remissions.store', $application) }}">
                         @csrf
                         <div class="grid-2">

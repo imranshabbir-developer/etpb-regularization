@@ -30,6 +30,63 @@
     </div>
 @endif
 
+<div class="tabs" data-tabs="officer-home">
+    <div class="tab-list" role="tablist" aria-label="{{ __('Your work') }}">
+        @if ($handlesRequests)
+            <button type="button" role="tab" class="tab" id="tab-requests" aria-controls="panel-requests" aria-selected="true">
+                {{ __('Requests to call') }}
+                @php $waitingNew = $newRequests->where('status', \App\Models\IntakeRequest::NEW)->count(); @endphp
+                @if ($waitingNew > 0)<span class="badge badge-warn">{{ $waitingNew }}</span>@endif
+            </button>
+        @endif
+        <button type="button" role="tab" class="tab" id="tab-recent" aria-controls="panel-recent"
+                aria-selected="{{ $handlesRequests ? 'false' : 'true' }}">
+            {{ __('Recent applications') }}
+        </button>
+    </div>
+
+    @if ($handlesRequests)
+        <div class="tab-panel" role="tabpanel" id="panel-requests" aria-labelledby="tab-requests">
+            <div class="card">
+                <div class="card-head">
+                    <h3>{{ __('Applicants waiting for a call') }}</h3>
+                    <div class="card-actions">
+                        <a href="{{ route('queue.requests') }}" class="btn btn-outline btn-sm">{{ __('All') }}</a>
+                    </div>
+                </div>
+                @if ($newRequests->isEmpty())
+                    <div class="empty">
+                        @include('partials.icon', ['name' => 'check'])
+                        <p class="mb-0">{{ __('No one is waiting for a call.') }}</p>
+                    </div>
+                @else
+                    <div class="card-body tight">
+                        @foreach ($newRequests as $req)
+                            <div class="request-row">
+                                <div class="min-w-0">
+                                    <strong>{{ $req->applicant?->full_name }}</strong>
+                                    <span class="badge badge-{{ $req->statusTone() }}">{{ __($req->statusLabel()) }}</span>
+                                    <div class="faint text-[.8rem]">
+                                        <span class="tabular-nums">{{ $req->applicant?->contact }}</span>
+                                        &middot; {{ __($req->district?->name ?? '') }}
+                                        &middot; {{ __('sent :time', ['time' => $req->created_at->diffForHumans()]) }}
+                                    </div>
+                                </div>
+                                @if ($req->canBeHandledBy(auth()->user()))
+                                    <a href="{{ route('apply.requests.resume', $req) }}" class="btn btn-primary btn-sm">
+                                        {{ __('Complete application') }}
+                                    </a>
+                                @endif
+                            </div>
+                            @if (! $loop->last)<hr class="divider my-1">@endif
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        </div>
+    @endif
+
+    <div class="tab-panel" role="tabpanel" id="panel-recent" aria-labelledby="tab-recent" @if ($handlesRequests) hidden @endif>
 <div class="card">
     <div class="card-head">
         <h3>{{ __('Recent applications') }}</h3>
@@ -64,6 +121,8 @@
             </table>
         </div>
     @endif
+</div>
+    </div>
 </div>
 
 @endsection

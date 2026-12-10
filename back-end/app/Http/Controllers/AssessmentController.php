@@ -6,6 +6,7 @@ use App\Models\Application;
 use App\Models\AssessmentComparable;
 use App\Models\AssessmentRateInput;
 use App\Models\AssessmentRound;
+use App\Models\DocumentType;
 use App\Models\RateSource;
 use App\Services\ArrearsService;
 use App\Services\RentAssessmentService;
@@ -49,8 +50,13 @@ class AssessmentController extends Controller
             ->first();
 
         $area = $application->property?->currentArea;
+        $sheetType = DocumentType::where('code', 'ASSESSMENT_SHEET')->where('is_active', true)->first();
 
         return view('assessment.show', [
+            'sheetType'   => $sheetType,
+            'sheets'      => $sheetType
+                ? $application->documents()->where('document_type_id', $sheetType->id)->orderByDesc('id')->get()
+                : collect(),
             'application' => $application->load(['applicant', 'property.district', 'possession']),
             'round'       => $round,
             'decision'    => $round

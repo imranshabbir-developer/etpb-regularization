@@ -53,6 +53,9 @@
         <div class="tile-label">{{ __('Open cases') }}</div>
         <div class="tile-value">{{ number_format($h['open']) }}</div>
         <div class="tile-sub">{{ __(':total total · :rate% disposed', ['total' => number_format($h['all']), 'rate' => $h['disposal_rate']]) }}</div>
+        @if (($waitingRequests ?? 0) > 0)
+            <div class="tile-sub">{{ __('+ :count step-1 request(s) awaiting a call', ['count' => number_format($waitingRequests)]) }}</div>
+        @endif
     </div>
     <div class="tile">
         <div class="tile-label">{{ __('Regularized') }}</div>
@@ -71,7 +74,23 @@
     </div>
 </div>
 
-<div class="grid-2 items-start gap-[1.15rem] mb-[1.15rem]">
+<div class="tabs" data-tabs="executive-home">
+    <div class="tab-list" role="tablist" aria-label="{{ __('Overview') }}">
+        <button type="button" role="tab" class="tab" id="tab-deadlines" aria-controls="panel-deadlines" aria-selected="true">
+            {{ __('Deadlines') }}
+            @if ($p['assessment_overdue'] + $p['approval_overdue'] > 0)
+                <span class="badge badge-danger">{{ $p['assessment_overdue'] + $p['approval_overdue'] }}</span>
+            @endif
+        </button>
+        <button type="button" role="tab" class="tab" id="tab-attention" aria-controls="panel-attention" aria-selected="false">
+            {{ __('Needs attention') }}
+        </button>
+        <button type="button" role="tab" class="tab" id="tab-trend" aria-controls="panel-trend" aria-selected="false">
+            {{ __('Intake vs disposal') }}
+        </button>
+    </div>
+
+    <div class="tab-panel" role="tabpanel" id="panel-deadlines" aria-labelledby="tab-deadlines">
     <div class="card">
         <div class="card-head">
             <h3>{{ __('Deadline performance') }}</h3>
@@ -108,7 +127,9 @@
             </a>
         </div>
     </div>
+    </div>
 
+    <div class="tab-panel" role="tabpanel" id="panel-attention" aria-labelledby="tab-attention" hidden>
     <div class="card">
         <div class="card-head"><h3>{{ __('Needs attention') }}</h3></div>
         <div class="card-body chart-card-body">
@@ -122,16 +143,19 @@
             </div>
         </div>
     </div>
-</div>
+    </div>
 
-<div class="card">
-    <div class="card-head"><h3>{{ __('Intake vs disposal (12 months)') }}</h3></div>
-    <div class="card-body chart-card-body">
-        <div class="chart-frame">
-            <canvas data-etpb-chart="line-dual" data-etpb-source="exec-trend-data"
-                    aria-label="{{ __('Monthly intake and regularization') }}"></canvas>
+    <div class="tab-panel" role="tabpanel" id="panel-trend" aria-labelledby="tab-trend" hidden>
+    <div class="card">
+        <div class="card-head"><h3>{{ __('Intake vs disposal (12 months)') }}</h3></div>
+        <div class="card-body chart-card-body">
+            <div class="chart-frame">
+                <canvas data-etpb-chart="line-dual" data-etpb-source="exec-trend-data"
+                        aria-label="{{ __('Monthly intake and regularization') }}"></canvas>
+            </div>
+            <script type="application/json" id="exec-trend-data">@json($trend)</script>
         </div>
-        <script type="application/json" id="exec-trend-data">@json($trend)</script>
+    </div>
     </div>
 </div>
 

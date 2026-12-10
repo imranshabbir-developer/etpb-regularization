@@ -55,7 +55,7 @@
                             <option value="">{{ __('Select a district') }}</option>
                             @foreach ($districts as $d)
                                 <option value="{{ $d->id }}"
-                                    @selected((int) old('district_id', $pr['district_id'] ?? 0) === $d->id)>
+                                    @selected((int) old('district_id', $pr['district_id'] ?? $draft['applicant']['property_district_id'] ?? 0) === $d->id)>
                                     {{ __($d->name) }} — {{ __($d->province?->name ?? '') }}
                                 </option>
                             @endforeach
@@ -299,7 +299,7 @@
         </details>
 
         <div class="wizard-actions">
-            <a href="{{ route('apply.applicant') }}" class="btn btn-ghost">{{ __('Back') }}</a>
+            <a href="{{ auth()->user()->hasPermission('applications.create') ? route('apply.applicant') : route('queue.requests') }}" class="btn btn-ghost">{{ __('Back') }}</a>
             <span class="spacer"></span>
             <button type="submit" class="btn btn-primary btn-lg">
                 {{ __('Continue') }} @include('partials.icon', ['name' => 'arrow-right'])

@@ -70,6 +70,9 @@
         @case('clock')
             <circle cx="12" cy="12" r="9"/><path d="M12 7v5.4l3.3 2"/>
             @break
+        @case('phone')
+            <path d="M6.6 3.5h2.6l1.5 4-1.9 1.3a11 11 0 0 0 6.4 6.4l1.3-1.9 4 1.5v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>
+            @break
         @case('doc-search')
             <path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h5"/><path d="M13 3v5h5V9"/>
             <circle cx="17" cy="16" r="3.2"/><path d="m19.4 18.4 2.1 2.1"/>

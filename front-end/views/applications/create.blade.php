@@ -338,6 +338,19 @@
                         <input type="text" id="judicial_reference" name="judicial_reference" class="input"
                                value="{{ old('judicial_reference') }}" maxlength="150">
                     </div>
+
+                    <div class="field">
+                        <label for="court_name">{{ __('Name of Court') }}</label>
+                        <input type="text" id="court_name" name="court_name" class="input"
+                               value="{{ old('court_name') }}" maxlength="200">
+                    </div>
+                </div>
+
+                <div class="field">
+                    <label for="judgment_gist">{{ __('Gist of Decision') }}</label>
+                    <textarea id="judgment_gist" name="judgment_gist" class="textarea" maxlength="700"
+                              style="min-height:70px">{{ old('judgment_gist') }}</textarea>
+                    <p class="hint">{{ __('Up to 700 characters. Leave blank if there is no court decision.') }}</p>
                 </div>
 
                 <div class="field">

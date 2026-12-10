@@ -13,6 +13,8 @@ use App\Http\Controllers\ApplyController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssistantController;
 use App\Http\Controllers\CompletionController;
+use App\Http\Controllers\CorrectionController;
+use App\Http\Controllers\IntakeRequestController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\OccupancyController;
@@ -167,7 +169,7 @@ Route::middleware(['auth', 'password.change'])->group(function () {
             ->middleware('can.do:arrears.instalments')->name('instalments.store');
 
         Route::post('/remissions', [ArrearsController::class, 'proposeRemission'])
-            ->middleware('can.do:arrears.view')->name('remissions.store');
+            ->middleware('can.do:arrears.generate')->name('remissions.store');
     });
 
     Route::post('/instalment-plans/{plan}/approve', [ArrearsController::class, 'approveInstalments'])
@@ -271,6 +273,20 @@ Route::middleware(['auth', 'password.change'])->group(function () {
         ->middleware('can.do:arrears.view')->name('queue.arrears');
     Route::get('/queues/litigation', [QueueController::class, 'litigation'])
         ->middleware('can.do:litigation.view')->name('queue.litigation');
+
+    // Requests sent from step 1 of the guided form, waiting for a call.
+    Route::get('/queues/requests', [IntakeRequestController::class, 'index'])
+        ->middleware('can.do:applications.create,applications.scrutinise')->name('queue.requests');
+    Route::post('/intake-requests/{intake}/contacted', [IntakeRequestController::class, 'contacted'])
+        ->middleware('can.do:applications.create,applications.update')->name('intake.contacted');
+    Route::post('/intake-requests/{intake}/close', [IntakeRequestController::class, 'close'])
+        ->middleware('can.do:applications.create,applications.update')->name('intake.close');
+
+    // Correction of wrong entries — Chairman only.
+    Route::get('/applications/{application}/correct', [CorrectionController::class, 'edit'])
+        ->middleware('can.do:records.correct')->name('corrections.edit');
+    Route::put('/applications/{application}/correct', [CorrectionController::class, 'update'])
+        ->middleware('can.do:records.correct')->name('corrections.update');
 });
 
 // ---------------------------------------------------------------------------
@@ -313,7 +329,20 @@ Route::middleware(['auth', 'password.change'])->group(function () {
     Route::middleware('can.do:applications.create')->group(function () {
         Route::get('/apply/about-you', [ApplyController::class, 'applicant'])->name('apply.applicant');
         Route::post('/apply/about-you', [ApplyController::class, 'storeApplicant'])->name('apply.applicant.store');
+    });
 
+    // Quick requests: step 1 sent to the district office, completed later by
+    // the applicant or by the office after a call.
+    Route::get('/apply/requests/{intake}', [ApplyController::class, 'requested'])
+        ->middleware('can.do:applications.view_own,applications.view_district,applications.view_all')
+        ->name('apply.requested');
+    Route::get('/apply/requests/{intake}/continue', [ApplyController::class, 'resumeRequest'])
+        ->middleware('can.do:applications.create,applications.update')
+        ->name('apply.requests.resume');
+
+    // Steps 2–6. The controller limits officers without applications.create
+    // to completing requests and files in their own district.
+    Route::middleware('can.do:applications.create,applications.update')->group(function () {
         Route::get('/apply/property', [ApplyController::class, 'property'])->name('apply.property');
         Route::post('/apply/property', [ApplyController::class, 'storeProperty'])->name('apply.property.store');
 

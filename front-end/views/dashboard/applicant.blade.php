@@ -52,7 +52,14 @@
 @empty
 @endforelse
 
-@if ($applications->isEmpty())
+@if ($applications->isEmpty() && $requests->isNotEmpty())
+    @include('dashboard.partials.applicant-requests')
+    <div class="btn-row mt-4">
+        <a href="{{ route('apply.start') }}" class="btn btn-outline">
+            @include('partials.icon', ['name' => 'plus']) {{ __('Apply for another property') }}
+        </a>
+    </div>
+@elseif ($applications->isEmpty())
     <div class="card">
         <div class="card-body text-center py-10">
             <div class="brand-mark mx-auto mb-3">@include('partials.icon', ['name' => 'file'])</div>
@@ -69,6 +76,21 @@
         </div>
     </div>
 @else
+    @if ($requests->isNotEmpty())
+    <div class="tabs" data-tabs="applicant-home">
+        <div class="tab-list" role="tablist" aria-label="{{ __('My applications') }}">
+            <button type="button" role="tab" class="tab" id="tab-apps" aria-controls="panel-apps" aria-selected="true">
+                {{ __('My applications') }} <span class="badge badge-neutral">{{ $applications->count() }}</span>
+            </button>
+            <button type="button" role="tab" class="tab" id="tab-requests" aria-controls="panel-requests" aria-selected="false">
+                {{ __('Sent to the office') }} <span class="badge badge-neutral">{{ $requests->count() }}</span>
+            </button>
+        </div>
+        <div class="tab-panel" role="tabpanel" id="panel-requests" aria-labelledby="tab-requests" hidden>
+            @include('dashboard.partials.applicant-requests')
+        </div>
+        <div class="tab-panel" role="tabpanel" id="panel-apps" aria-labelledby="tab-apps">
+    @endif
     @foreach ($applications as $app)
         <div class="card">
             <div class="card-head flex-wrap">
@@ -117,8 +139,12 @@
             </div>
         </div>
     @endforeach
+    @if ($requests->isNotEmpty())
+        </div>
+    </div>
+    @endif
 
-    <div class="btn-row">
+    <div class="btn-row mt-4">
         <a href="{{ route('apply.start') }}" class="btn btn-outline">
             @include('partials.icon', ['name' => 'plus']) {{ __('Apply for another property') }}
         </a>

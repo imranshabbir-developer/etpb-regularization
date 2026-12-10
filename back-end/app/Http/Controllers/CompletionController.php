@@ -140,7 +140,7 @@ class CompletionController extends Controller
         $user = $request->user();
 
         try {
-            DB::transaction(function () use ($application, $data, $user) {
+            DB::transaction(function () use ($application, $data, $user, $request) {
                 TenancyAgreement::create($data + [
                     'application_id' => $application->id,
                     'agreement_no'   => $application->application_no . '/TA/01',
@@ -148,14 +148,15 @@ class CompletionController extends Controller
                     'applicant_id'   => $application->applicant_id,
                     'status'         => 'EXECUTED',
                 ]);
-            });
 
-            $this->workflow->transition(
-                $application->id, WorkflowService::AGREEMENT_EXECUTION,
-                $user->id, $user->primaryRole()?->code,
-                'Tenancy agreement executed by the District Officer under Clause 3(ii)(b).',
-                $request->ip(),
-            );
+                // Same transaction: a refused move must not leave an agreement behind.
+                $this->workflow->transition(
+                    $application->id, WorkflowService::AGREEMENT_EXECUTION,
+                    $user->id, $user->primaryRole()?->code,
+                    'Tenancy agreement executed by the District Officer under Clause 3(ii)(b).',
+                    $request->ip(),
+                );
+            });
         } catch (Throwable $e) {
             return back()->with('error', $e->getMessage())->withInput();
         }
@@ -185,7 +186,7 @@ class CompletionController extends Controller
         $user = $request->user();
 
         try {
-            DB::transaction(function () use ($application, $data, $user) {
+            DB::transaction(function () use ($application, $data, $user, $request) {
                 RegularizationOrder::create([
                     'application_id'         => $application->id,
                     'order_no'               => $application->application_no . '/ORD/01',
@@ -197,13 +198,13 @@ class CompletionController extends Controller
                     'monthly_rent_fixed'     => $application->assessed_monthly_rent,
                     'status'                 => 'ISSUED',
                 ]);
-            });
 
-            $this->workflow->transition(
-                $application->id, WorkflowService::REGULARIZED,
-                $user->id, $user->primaryRole()?->code,
-                'Regularization order issued.', $request->ip(),
-            );
+                $this->workflow->transition(
+                    $application->id, WorkflowService::REGULARIZED,
+                    $user->id, $user->primaryRole()?->code,
+                    'Regularization order issued.', $request->ip(),
+                );
+            });
         } catch (Throwable $e) {
             return back()->with('error', $e->getMessage())->withInput();
         }

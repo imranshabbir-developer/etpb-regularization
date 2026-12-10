@@ -60,7 +60,14 @@
         </div>
     @endif
 
-    @unless ($confirmed)
+    @if (! $confirmed && ! $canRecordFee)
+        <div class="alert alert-info">
+            @include('partials.icon', ['name' => 'info'])
+            <div><p class="mb-0">{{ __('The deposit is recorded by the applicant or the Dealing Assistant. You can still capture the biometric below.') }}</p></div>
+        </div>
+    @endif
+
+    @if (! $confirmed && $canRecordFee)
         <div class="card">
             <div class="card-head"><h3>{{ __('Record your deposit') }}</h3></div>
             <div class="card-body">
@@ -162,7 +169,7 @@
                 </form>
             </div>
         </div>
-    @endunless
+    @endif
 
     <div class="card">
         <div class="card-head">
@@ -213,6 +220,12 @@
     <div class="card">
         <div class="card-head"><h3>{{ __('Submit your application') }}</h3></div>
         <div class="card-body">
+            @unless ($canSubmit)
+                <div class="alert alert-info">
+                    @include('partials.icon', ['name' => 'info'])
+                    <div><p class="mb-0">{{ __('Only the applicant or the Dealing Assistant can submit the application.') }}</p></div>
+                </div>
+            @endunless
             @unless ($hasBiometric)
                 <div class="alert alert-danger">
                     @include('partials.icon', ['name' => 'alert'])
@@ -261,7 +274,7 @@
                     </a>
                     <span class="spacer"></span>
                     <button type="submit" class="btn btn-primary btn-lg"
-                            @disabled(! $readiness['allowed'] || ! $hasBiometric)>
+                            @disabled(! $readiness['allowed'] || ! $hasBiometric || ! $canSubmit)>
                         @include('partials.icon', ['name' => 'check']) {{ __('Submit my application') }}
                     </button>
                 </div>

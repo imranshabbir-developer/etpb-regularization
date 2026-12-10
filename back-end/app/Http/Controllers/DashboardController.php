@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Application;
+use App\Models\IntakeRequest;
 use App\Services\ArrearsService;
 use App\Services\ReportDataService;
 use App\Services\SettingService;
@@ -105,8 +106,16 @@ class DashboardController extends Controller
             }
         }
 
+        $requests = IntakeRequest::query()
+            ->with('district:id,name')
+            ->where('user_id', $user->id)
+            ->whereIn('status', [IntakeRequest::NEW, IntakeRequest::CONTACTED, IntakeRequest::CLOSED])
+            ->orderByDesc('created_at')
+            ->get();
+
         return view('dashboard.applicant', [
             'applications' => $applications,
+            'requests'     => $requests,
             'actions'      => $actions,
             'fee'          => $this->settings->decimal('processing_fee', '5000.00'),
             'cutoff'       => $this->settings->date('possession_cutoff_date', '2009-12-31'),
@@ -124,6 +133,26 @@ class DashboardController extends Controller
 
         // Each tile is a piece of work, and clicking it goes to that work.
         $work = [];
+
+        $handlesRequests = $user->hasAnyPermission('applications.create', 'applications.scrutinise');
+        $newRequests = collect();
+
+        if ($handlesRequests) {
+            $newRequests = IntakeRequest::query()->visibleTo($user)->open()
+                ->with(['applicant:id,full_name,contact', 'district:id,name'])
+                ->orderByRaw("status = 'NEW' DESC")->orderBy('created_at')
+                ->limit(5)->get();
+
+            $waiting = IntakeRequest::query()->visibleTo($user)->where('status', IntakeRequest::NEW)->count();
+
+            $work[] = [
+                'label' => __('Requests to call'),
+                'value' => $waiting,
+                'sub'   => __('particulars sent from step 1'),
+                'tone'  => $waiting > 0 ? 'is-warn' : '',
+                'route' => route('queue.requests'),
+            ];
+        }
 
         if ($user->hasPermission('fee.verify')) {
             $work[] = [
@@ -216,8 +245,10 @@ class DashboardController extends Controller
             ->orderByDesc('updated_at')->limit(5)->get();
 
         return view('dashboard.officer', [
-            'work'   => $work,
-            'recent' => $recent,
+            'work'            => $work,
+            'recent'          => $recent,
+            'handlesRequests' => $handlesRequests,
+            'newRequests'     => $newRequests,
         ]);
     }
 
@@ -235,6 +266,7 @@ class DashboardController extends Controller
             'litigation'  => $this->data->litigationSummary($user),
             'breaches'    => $this->data->breaches($user),
             'objections'  => $this->data->objections(),
+            'waitingRequests' => IntakeRequest::query()->visibleTo($user)->open()->count(),
         ]);
     }
 }

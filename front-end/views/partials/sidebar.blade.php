@@ -24,6 +24,7 @@
                 ['apply.start',        __('File for a walk-in'),'plus',     'applications.create'],
             ],
             __('My queues') => [
+                ['queue.requests',   __('Requests to call'), 'phone',      'applications.create|applications.scrutinise'],
                 // Accounts and the District Officer share this screen but come to
                 // it for different reasons, so it is named for whoever is looking.
                 ['queue.scrutiny',
@@ -48,6 +49,15 @@
                 ['admin.audit',    __('Audit log'),          'shield', 'audit.view'],
             ],
         ];
+
+    $badges = [];
+    if ($u && ! $isApplicant && $u->hasAnyPermission('applications.create', 'applications.scrutinise')) {
+        $waiting = \App\Models\IntakeRequest::query()->visibleTo($u)
+            ->where('status', \App\Models\IntakeRequest::NEW)->count();
+        if ($waiting > 0) {
+            $badges['queue.requests'] = $waiting;
+        }
+    }
 @endphp
 
 <nav class="sidebar" id="sidebar" aria-label="{{ __('Main navigation') }}">

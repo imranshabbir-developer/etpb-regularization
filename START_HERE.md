@@ -24,8 +24,8 @@ That script will:
 - copy `.env.example` → `back-end/.env`
 - create MySQL database `etpb_regularization`
 - `composer install` + `npm install`
-- `php artisan key:generate`
-- **`php artisan migrate:fresh --seed`** ← full schema + all accounts + all demo cases
+- `php artisan key:generate` (only if `APP_KEY` is empty)
+- **load `database/snapshot`** ← the exact records, accounts and uploaded files saved on the last laptop (falls back to `migrate:fresh --seed` if there is no snapshot)
 - `npm run build` (CSS + Chart.js dashboards)
 - verify seed counts (12 accounts, demo applications, fee instruments, …)
 - print login details
@@ -69,7 +69,23 @@ Full list: [`ACCOUNTS.md`](ACCOUNTS.md)
 **Detailed end-to-end flow (every role, every step):** [`docs/PLATFORM_END_TO_END_FLOW.md`](docs/PLATFORM_END_TO_END_FLOW.md)  
 Short demo walkthrough: [`docs/DEMO_FLOW_GUIDE.md`](docs/DEMO_FLOW_GUIDE.md)
 
-## Reload everything later
+## Moving between laptops (keep the same data and accounts)
+
+| On the laptop you worked on | On the other laptop |
+|---|---|
+| 1. Double-click **`save-data.bat`** | 1. `git pull` |
+| 2. `git commit -m "Update data snapshot"` | 2. Double-click **`setup-laptop.bat`** |
+| 3. `git push` | 3. `php artisan serve --port=8000` |
+
+`save-data.bat` writes every record, account and uploaded file to `database/snapshot/`.
+`setup-laptop.bat` loads it, then applies any newer migrations. The records already on
+that laptop are backed up first under `back-end/storage/app/private/db-backups/`; to put
+them back: `php artisan etpb:data-import --from="<that backup folder>"`.
+
+The snapshot travels with the repository. While the repository is public, keep only demo
+data in it — make the repository private before real applicants' CNICs are entered.
+
+## Reload the original demo data
 
 ```bash
 cd back-end

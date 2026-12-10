@@ -6,6 +6,7 @@ use App\Models\Applicant;
 use App\Models\Application;
 use App\Models\District;
 use App\Models\DocumentType;
+use App\Models\IntakeRequest;
 use App\Models\Litigation;
 use App\Models\OccupantOffer;
 use App\Models\Property;
@@ -69,6 +70,7 @@ class ApplyController extends Controller
             'inProgress' => $this->myApplications($request)->where('status', WorkflowService::DRAFT),
             // Wizard answers kept in session before the numbered application exists.
             'resumeRoute' => $this->resumeRoute($this->draft($request)),
+            'openRequests' => $this->myRequests($request)->filter->isOpen(),
         ]);
     }
 
@@ -77,6 +79,7 @@ class ApplyController extends Controller
     {
         return view('apply.mine', [
             'applications' => $this->myApplications($request),
+            'requests'     => $this->myRequests($request)->where('status', '!=', IntakeRequest::CONVERTED),
             'fee'          => $this->settings->decimal('processing_fee', '5000.00'),
         ]);
     }
@@ -108,11 +111,21 @@ class ApplyController extends Controller
             'email'               => ['nullable', 'email', 'max:150'],
             'postal_address'      => ['required', 'string', 'max:500'],
             'address_district_id' => ['nullable', 'integer', 'exists:districts,id'],
+            'property_district_id' => ['nullable', 'required_if:after,submit', 'integer', 'exists:districts,id'],
         ], [
             'cnic.digits' => __('Your CNIC must be exactly 13 digits, without dashes.'),
+            'property_district_id.required_if' => __('Choose the district where the property is, so your request reaches the right office.'),
         ]);
 
         $this->mergeDraft($request, ['applicant' => $data]);
+
+        // Send only these particulars to the district office; an officer calls
+        // and completes the rest. The applicant may still continue themselves.
+        if ($request->input('after') === 'submit' && $request->user()->isApplicant()) {
+            $intake = $this->submitIntakeRequest($request, $data);
+
+            return redirect()->route('apply.requested', $intake);
+        }
 
         // Same validation either way: save particulars, then either stop so the
         // rest can be filled later, or continue through the remaining steps.
@@ -127,10 +140,66 @@ class ApplyController extends Controller
 
     // ---- Step 2: the property ---------------------------------------------
 
+    /** Confirmation once the particulars have gone to the district office. */
+    public function requested(Request $request, IntakeRequest $intake): View
+    {
+        $this->authoriseIntake($request, $intake);
+
+        return view('apply.requested', [
+            'intake' => $intake->load(['applicant', 'district', 'application']),
+        ]);
+    }
+
+    /**
+     * Pick up a request where step 1 left off — the applicant continuing on
+     * their own, or a district officer completing it after the call.
+     */
+    public function resumeRequest(Request $request, IntakeRequest $intake): RedirectResponse
+    {
+        $this->authoriseIntake($request, $intake);
+
+        if ($intake->status === IntakeRequest::CONVERTED && $intake->application_id) {
+            return redirect()->route('applications.show', $intake->application_id)
+                ->with('status', __('This request has already been turned into an application.'));
+        }
+
+        if (! $intake->isOpen()) {
+            return back()->with('error', __('This request is closed and can no longer be completed.'));
+        }
+
+        $user = $request->user();
+
+        if ($intake->status === IntakeRequest::NEW && $intake->user_id !== $user->id) {
+            $intake->update(['status' => IntakeRequest::CONTACTED, 'contacted_at' => now(), 'contacted_by' => $user->id]);
+        }
+
+        // Keep progress already made on this same request in this session.
+        if ((int) ($this->draft($request)['intake_request_id'] ?? 0) !== (int) $intake->id) {
+            $a = $intake->applicant;
+            $request->session()->put(self::SESSION_KEY, [
+                'applicant' => [
+                    'full_name'            => $a->full_name,
+                    'parentage_type'       => $a->parentage_type,
+                    'parentage_name'       => $a->parentage_name,
+                    'cnic'                 => $a->cnic,
+                    'contact'              => $a->contact,
+                    'email'                => $a->email,
+                    'postal_address'       => $a->postal_address,
+                    'address_district_id'  => $a->address_district_id,
+                    'property_district_id' => $intake->district_id,
+                ],
+                'intake_request_id' => $intake->id,
+            ]);
+        }
+
+        return redirect()->to($this->resumeRoute($this->draft($request)) ?? route('apply.property'));
+    }
+
     public function property(Request $request): View
     {
         $draft = $this->draft($request);
         $this->requireStep($draft, 'applicant', 'apply.applicant');
+        $this->requireCreateOrIntake($request, $draft);
 
         $profileId = $this->area->defaultProfileId();
 
@@ -145,6 +214,8 @@ class ApplyController extends Controller
 
     public function storeProperty(Request $request): RedirectResponse
     {
+        $this->requireCreateOrIntake($request, $this->draft($request));
+
         $typeOpts = ['OPEN_PLOT', 'RESIDENTIAL', 'COMMERCIAL', 'RESIDENTIAL_CUM_COMMERCIAL', 'OTHER'];
 
         $data = $request->validate([
@@ -189,7 +260,7 @@ class ApplyController extends Controller
 
         // Derive open area when total and covered are known.
         if (! empty($data['total_area_sqft']) && isset($data['covered_area_sqft']) && $data['covered_area_sqft'] !== null
-            && ($data['open_area_sqft'] === null || $data['open_area_sqft'] === '')) {
+            && (($data['open_area_sqft'] ?? null) === null || $data['open_area_sqft'] === '')) {
             $data['open_area_sqft'] = max(0, (float) $data['total_area_sqft'] - (float) $data['covered_area_sqft']);
         }
 
@@ -222,6 +293,7 @@ class ApplyController extends Controller
     {
         $draft = $this->draft($request);
         $this->requireStep($draft, 'property', 'apply.property');
+        $this->requireCreateOrIntake($request, $draft);
 
         return view('apply.possession', $this->chrome(3, [
             'draft'  => $draft,
@@ -234,6 +306,7 @@ class ApplyController extends Controller
     {
         $draft = $this->draft($request);
         $this->requireStep($draft, 'property', 'apply.property');
+        $this->requireCreateOrIntake($request, $draft);
 
         $data = $request->validate([
             'date_of_possession'       => ['required', 'date', 'before_or_equal:today'],
@@ -387,6 +460,8 @@ class ApplyController extends Controller
             'readiness'   => $this->workflow->check($application->id, WorkflowService::SUBMITTED),
             'missingDocs' => $this->workflow->missingMandatoryDocumentNames($application->id),
             'hasBiometric'=> filled($application->applicant?->thumb_impression_path),
+            'canRecordFee'=> $request->user()->hasPermission('fee.record'),
+            'canSubmit'   => $request->user()->hasPermission('applications.submit'),
             'paymentApiNote' => __('Online payment of Rs. 5,000 via the ETPB payment API will be integrated when credentials are provided. Until then, record the instrument below and attach a payment receipt under Evidence if you have one.'),
         ]));
     }
@@ -396,6 +471,9 @@ class ApplyController extends Controller
         $this->authoriseOwn($request, $application);
 
         $user = $request->user();
+        abort_unless($user->hasPermission('applications.submit'), 403,
+            __('Only the applicant or the Dealing Assistant can submit the application.'));
+
         $application->loadMissing('applicant');
 
         // Biometric / thumb impression is mandatory before final submit.
@@ -491,19 +569,43 @@ class ApplyController extends Controller
             $possession['date_of_judicial_verdict'] ?? null,
         );
 
-        return DB::transaction(function () use ($ap, $pr, $possession, $district, $profileId, $converted, $assessment, $user, $request) {
-            $applicant = Applicant::create([
-                'user_id'             => $user->id,
+        $intakeId = $draft['intake_request_id'] ?? null;
+
+        return DB::transaction(function () use ($ap, $pr, $possession, $district, $profileId, $converted, $assessment, $user, $request, $intakeId) {
+            $intake = $intakeId ? IntakeRequest::lockForUpdate()->find($intakeId) : null;
+
+            if ($intakeId && (! $intake || ! $intake->isOpen())) {
+                $request->session()->forget(self::SESSION_KEY);
+                throw ValidationException::withMessages([
+                    'date_of_possession' => __('This request has already been completed or closed. Start a new application instead.'),
+                ]);
+            }
+
+            $particulars = [
                 'full_name'           => $ap['full_name'],
                 'parentage_type'      => $ap['parentage_type'],
                 'parentage_name'      => $ap['parentage_name'],
                 'cnic'                => $ap['cnic'],
                 'contact'             => $ap['contact'],
-                'email'               => $ap['email'] ?? $user->email,
                 'postal_address'      => $ap['postal_address'],
                 'address_district_id' => $ap['address_district_id'] ?? null,
-                'created_by'          => $user->id,
-            ]);
+            ];
+
+            if ($intake) {
+                // The person who sent the request stays the applicant of record,
+                // so the file appears under their own account.
+                $applicant = $intake->applicant;
+                $applicant->update($particulars + [
+                    'email'      => ($ap['email'] ?? null) ?: $applicant->email,
+                    'updated_by' => $user->id,
+                ]);
+            } else {
+                $applicant = Applicant::create($particulars + [
+                    'user_id'    => $user->id,
+                    'email'      => $ap['email'] ?? $user->email,
+                    'created_by' => $user->id,
+                ]);
+            }
 
             $covered = isset($pr['covered_area_sqft']) && $pr['covered_area_sqft'] !== ''
                 ? (float) $pr['covered_area_sqft'] : null;
@@ -518,7 +620,7 @@ class ApplyController extends Controller
             // A mouza typed by the applicant is kept as free text against the
             // property rather than silently creating a revenue master record.
             $property = Property::create([
-                'property_no'              => $pr['property_no'] ?: null,
+                'property_no'              => ($pr['property_no'] ?? null) ?: null,
                 'sub_unit_no'              => $pr['sub_unit_no'] ?? null,
                 'property_type'            => $pr['property_type'] ?? 'RESIDENTIAL',
                 'usage_type'               => $pr['usage_type'] ?? 'RESIDENTIAL',
@@ -598,11 +700,20 @@ class ApplyController extends Controller
                 'from_status'    => null,
                 'to_status'      => WorkflowService::DRAFT,
                 'action'         => 'CREATED',
-                'remarks'        => 'Filed through the public portal.',
+                'remarks'        => $intake
+                    ? 'Completed from intake request ' . $intake->reference_no . '.'
+                    : 'Filed through the public portal.',
                 'actor_id'       => $user->id,
                 'actor_role'     => $user->primaryRole()?->code,
                 'ip_address'     => $request->ip(),
                 'occurred_at'    => now(),
+            ]);
+
+            $intake?->update([
+                'status'         => IntakeRequest::CONVERTED,
+                'application_id' => $application->id,
+                'converted_at'   => now(),
+                'converted_by'   => $user->id,
             ]);
 
             return $application;
@@ -627,9 +738,13 @@ class ApplyController extends Controller
     /** @return array<string, mixed> */
     private function chrome(int $step, array $data): array
     {
+        $intakeId = request()->session()->get(self::SESSION_KEY . '.intake_request_id');
+
         return $data + [
             'steps'       => self::STEPS,
             'currentStep' => $step,
+            // Shown on steps 1–3 while a request is being completed.
+            'intake'      => $step <= 3 && $intakeId ? IntakeRequest::with('applicant')->find($intakeId) : null,
         ];
     }
 
@@ -687,13 +802,103 @@ class ApplyController extends Controller
         if ($application->applicant?->user_id === $user->id) {
             return;
         }
-        // A dealing assistant files on behalf of walk-in applicants.
-        if ($user->hasPermission('applications.create')
+        // A dealing assistant files on behalf of walk-in applicants; the
+        // district office also completes files for applicants it has called.
+        if ($user->hasAnyPermission('applications.create', 'applications.update')
             && $user->hasPermission('applications.view_district')
             && (int) $application->district_id === (int) $user->district_id) {
             return;
         }
 
         abort(403, __('This application is not yours.'));
+    }
+
+    /**
+     * Create the applicant record and the request the district office will
+     * pick up. Re-sending step 1 updates the open request instead of filing a
+     * second one.
+     */
+    private function submitIntakeRequest(Request $request, array $data): IntakeRequest
+    {
+        $user = $request->user();
+        $draft = $this->draft($request);
+
+        $particulars = [
+            'full_name'           => $data['full_name'],
+            'parentage_type'      => $data['parentage_type'],
+            'parentage_name'      => $data['parentage_name'],
+            'cnic'                => $data['cnic'],
+            'contact'             => $data['contact'],
+            'email'               => ($data['email'] ?? null) ?: $user->email,
+            'postal_address'      => $data['postal_address'],
+            'address_district_id' => $data['address_district_id'] ?? null,
+        ];
+
+        $intake = DB::transaction(function () use ($user, $draft, $data, $particulars) {
+            $existing = isset($draft['intake_request_id'])
+                ? IntakeRequest::find($draft['intake_request_id'])
+                : null;
+
+            if ($existing && $existing->user_id === $user->id && $existing->isOpen()) {
+                $existing->applicant->update($particulars + ['updated_by' => $user->id]);
+                if ((int) $existing->district_id !== (int) $data['property_district_id']) {
+                    $existing->update(['district_id' => $data['property_district_id']]);
+                }
+
+                return $existing;
+            }
+
+            $applicant = Applicant::create($particulars + [
+                'user_id'    => $user->id,
+                'created_by' => $user->id,
+            ]);
+
+            return IntakeRequest::create([
+                'reference_no' => IntakeRequest::nextReferenceNo((int) $data['property_district_id']),
+                'applicant_id' => $applicant->id,
+                'district_id'  => $data['property_district_id'],
+                'user_id'      => $user->id,
+                'status'       => IntakeRequest::NEW,
+                'created_by'   => $user->id,
+            ]);
+        });
+
+        $this->mergeDraft($request, ['intake_request_id' => $intake->id]);
+
+        return $intake;
+    }
+
+    private function authoriseIntake(Request $request, IntakeRequest $intake): void
+    {
+        $user = $request->user();
+
+        if ($intake->user_id === $user->id || $intake->canBeHandledBy($user)) {
+            return;
+        }
+
+        abort(403, __('This request is outside your jurisdiction.'));
+    }
+
+    /**
+     * Steps 2 and 3 create a new application. Officers who do not file
+     * applications themselves may use them only to complete a request.
+     */
+    private function requireCreateOrIntake(Request $request, array $draft): void
+    {
+        if ($request->user()->hasPermission('applications.create')) {
+            return;
+        }
+
+        abort_if(empty($draft['intake_request_id']), 403,
+            __('Open a request from the requests queue to complete it.'));
+    }
+
+    private function myRequests(Request $request)
+    {
+        return IntakeRequest::query()
+            ->with(['district:id,name', 'application:id,application_no'])
+            ->where('user_id', $request->user()->id)
+            ->orderByDesc('created_at')
+            ->get();
     }
 }

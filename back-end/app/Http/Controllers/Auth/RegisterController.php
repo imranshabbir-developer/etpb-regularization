@@ -81,9 +81,9 @@ class RegisterController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('applications.create')->with(
+        return redirect()->route('apply.start')->with(
             'status',
-            __('Welcome. Fill in the six sections, then record your Rs. 5,000 deposit — the department begins processing once the deposit is confirmed.'),
+            __('Welcome. Start with your particulars — you can send them to the district office straight away, or fill in all six steps yourself.'),
         );
     }
 }

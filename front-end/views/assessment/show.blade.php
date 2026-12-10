@@ -49,6 +49,9 @@
                 </div>
             </div>
 
+            @cannot('do', 'assessment.propose')
+                <p class="muted mb-0">{{ __('The District Officer opens the assessment round. Nothing has been assessed yet.') }}</p>
+            @else
             <form method="POST" action="{{ route('assessment.rounds.store', $application) }}">
                 @csrf
                 <div class="grid-2">
@@ -93,6 +96,7 @@
 
                 <button class="btn btn-primary" type="submit">{{ __('Open round') }}</button>
             </form>
+            @endcannot
         </div>
     </div>
 @else
@@ -534,6 +538,53 @@
                     </div>
                 </div>
             </div>
+        </div>
+    </div>
+@endif
+
+{{-- ---------- Assessment sheet (scanned / signed copy) ---------- --}}
+@if ($sheetType)
+    <div class="card mt-[1.15rem]">
+        <div class="card-head">
+            <h3>{{ __($sheetType->name) }}</h3>
+            <span class="badge badge-neutral">{{ $sheets->count() }}</span>
+        </div>
+        <div class="card-body">
+            @if ($sheets->isNotEmpty())
+                <ul class="list-none p-0 m-0 mb-3">
+                    @foreach ($sheets as $doc)
+                        <li class="text-[.85rem]">
+                            <a href="{{ route('documents.download', $doc) }}">{{ $doc->original_filename }}</a>
+                            <span class="faint">&middot; {{ $doc->created_at?->translatedFormat('d-m-Y') }}</span>
+                            <span class="badge badge-{{ $doc->status === 'VERIFIED' ? 'good' : 'info' }}">{{ __(ucfirst(strtolower($doc->status))) }}</span>
+                        </li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="muted text-[.88rem]">{{ __('No assessment sheet has been attached yet.') }}</p>
+            @endif
+
+            @can('do', 'documents.upload')
+                <form method="POST" action="{{ route('documents.store', $application) }}" enctype="multipart/form-data">
+                    @csrf
+                    <input type="hidden" name="document_type_id" value="{{ $sheetType->id }}">
+                    <div class="field">
+                        <label for="sheet_file">{{ __('Attach the signed assessment sheet') }}</label>
+                        @include('partials.file-dropzone', [
+                            'name' => 'file',
+                            'id' => 'sheet_file',
+                            'required' => true,
+                            'accept' => '.pdf,.jpg,.jpeg,.png,.tif,.tiff',
+                            'title' => __('Drop a document here or click to browse'),
+                            'subtitle' => __('PDF or a clear photo'),
+                            'hint' => __('Up to 10 MB.'),
+                        ])
+                    </div>
+                    <button type="submit" class="btn btn-outline">
+                        @include('partials.icon', ['name' => 'plus']) {{ __('Attach sheet') }}
+                    </button>
+                </form>
+            @endcan
         </div>
     </div>
 @endif

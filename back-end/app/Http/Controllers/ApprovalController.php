@@ -142,23 +142,6 @@ class ApprovalController extends Controller
             ? (int) Carbon::parse($application->rent_fixed_at)->diffInDays(Carbon::today())
             : null;
 
-        DB::transaction(function () use ($application, $data, $user, $due, $daysTaken) {
-            Approval::create([
-                'application_id'  => $application->id,
-                'level'           => 'ADMINISTRATOR',
-                'action'          => $data['action'] === 'APPROVE' ? 'APPROVE'
-                                     : ($data['action'] === 'REJECT' ? 'REJECT' : 'REMAND'),
-                'reasons'         => $data['reasons'],
-                'conditions'      => $data['conditions'] ?? null,
-                'acted_by'        => $user->id,
-                'acted_at'        => now(),
-                'due_by'          => $due,
-                'is_within_sla'   => $due === null || Carbon::today()->lte(Carbon::parse($due)),
-                'days_taken'      => $daysTaken,
-                'order_reference' => $data['order_reference'] ?? null,
-            ]);
-        });
-
         $target = match ($data['action']) {
             'APPROVE' => WorkflowService::APPROVED,
             'REJECT'  => WorkflowService::REJECTED,
@@ -166,10 +149,28 @@ class ApprovalController extends Controller
         };
 
         try {
-            $this->workflow->transition(
-                $application->id, $target, $user->id, $user->primaryRole()?->code,
-                $data['reasons'], $request->ip(),
-            );
+            DB::transaction(function () use ($application, $data, $user, $due, $daysTaken, $target, $request) {
+                Approval::create([
+                    'application_id'  => $application->id,
+                    'level'           => 'ADMINISTRATOR',
+                    'action'          => $data['action'] === 'APPROVE' ? 'APPROVE'
+                                         : ($data['action'] === 'REJECT' ? 'REJECT' : 'REMAND'),
+                    'reasons'         => $data['reasons'],
+                    'conditions'      => $data['conditions'] ?? null,
+                    'acted_by'        => $user->id,
+                    'acted_at'        => now(),
+                    'due_by'          => $due,
+                    'is_within_sla'   => $due === null || Carbon::today()->lte(Carbon::parse($due)),
+                    'days_taken'      => $daysTaken,
+                    'order_reference' => $data['order_reference'] ?? null,
+                ]);
+
+                // The APPROVED guard reads the row above, so both commit or neither does.
+                $this->workflow->transition(
+                    $application->id, $target, $user->id, $user->primaryRole()?->code,
+                    $data['reasons'], $request->ip(),
+                );
+            });
         } catch (Throwable $e) {
             return back()->with('error', $e->getMessage());
         }
