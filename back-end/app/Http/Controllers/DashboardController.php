@@ -154,24 +154,15 @@ class DashboardController extends Controller
             ];
         }
 
-        if ($user->hasPermission('fee.verify')) {
-            $work[] = [
-                'label' => __('Deposits to confirm'),
-                'value' => $scope()->where('payment_status', 'PENDING')
-                             ->whereHas('feePayments', fn ($q) => $q->where('status', 'PENDING'))->count(),
-                'sub'   => __('nothing proceeds until confirmed'),
-                'tone'  => 'is-warn',
-                'route' => route('queue.scrutiny'),
-            ];
-        }
-
         if ($user->hasPermission('applications.scrutinise')) {
             $work[] = [
                 'label' => __('Waiting for scrutiny'),
-                'value' => $scope()->where('payment_status', 'PAID')
-                             ->whereIn('status', [WorkflowService::FEE_VERIFICATION, WorkflowService::SCRUTINY])
-                             ->count(),
-                'sub'   => __('paid, and ready to examine'),
+                'value' => $scope()->whereIn('status', [
+                    WorkflowService::SUBMITTED,
+                    WorkflowService::FEE_VERIFICATION,
+                    WorkflowService::SCRUTINY,
+                ])->count(),
+                'sub'   => __('ready for the District Officer'),
                 'tone'  => '',
                 'route' => route('queue.scrutiny'),
             ];

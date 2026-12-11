@@ -107,7 +107,10 @@ class WorkflowService
     {
         return [
             self::DRAFT               => [self::SUBMITTED],
-            self::SUBMITTED           => [self::FEE_VERIFICATION, self::RETURNED_DEFICIENT],
+            // Submitted files go straight to the District Officer (Deputy
+            // Administrator). FEE_VERIFICATION remains reachable for legacy
+            // cases but is not required — there is no separate Accounts desk.
+            self::SUBMITTED           => [self::SCRUTINY, self::FEE_VERIFICATION, self::RETURNED_DEFICIENT],
             self::FEE_VERIFICATION    => [self::SCRUTINY, self::RETURNED_DEFICIENT],
             self::SCRUTINY            => [self::SITE_INSPECTION, self::RETURNED_DEFICIENT, self::REJECTED_INELIGIBLE],
             self::RETURNED_DEFICIENT  => [self::SUBMITTED],

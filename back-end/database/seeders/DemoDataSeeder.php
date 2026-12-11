@@ -54,26 +54,11 @@ class DemoDataSeeder extends Seeder
         $profileId = $area->defaultProfileId();
         $mandatory = DocumentType::where('is_mandatory', true)->get();
 
+        // Keep dashboards uncluttered: exactly two officer-demo cases.
         // [name, parentage, cnic, district, property, area (K/M/S), possession, target stage, rent]
-        // Exactly one case per stage so every queue and dashboard shows a single row.
-        // PENDING_ADMIN_APPROVAL and ASSESSMENT_PROPOSED stay past their SLA clocks
-        // so the Chairman breach widgets still light up.
         $cases = [
-            ['Ram Lal',        'Diwan Chand',   '3520211000001', 'Lahore', 'LH-RG-01', [1, 2, 0],  '1996-05-14', 'REGULARIZED',           26000],
-            ['Bashir Ahmed',   'Karam Din',     '3520211000011', 'Lahore', 'LH-AD-01', [0, 14, 0], '1998-02-25', 'PENDING_ADMIN_APPROVAL', 24500],
-            ['Abdul Rehman',   'Fazal Din',     '3520211000020', 'Lahore', 'LH-AR-01', [0, 11, 0], '2005-06-12', 'ARREARS_COMPUTED',       16800],
-            ['Nazir Hussain',  'Sultan Ali',    '3520211000030', 'Lahore', 'LH-OB-01', [1, 5, 0],  '2002-04-21', 'OBJECTION_WINDOW',       19700],
-            ['Lal Chand',      'Kesar Mal',     '3520211000036', 'Lahore', 'LH-HR-01', [0, 7, 0],  '2001-02-14', 'HEARING',                18300],
-            ['Muhammad Younis','Allah Ditta',   '3520211000040', 'Lahore', 'LH-AS-01', [0, 7, 0],  '2006-12-03', 'ASSESSMENT_PROPOSED',    13400],
-            ['Chaudhry Latif', 'Allah Ditta',   '3520211000046', 'Lahore', 'LH-NT-01', [0, 8, 0],  '2003-03-07', 'NOTICE_ISSUED',          17800],
-            ['Arshad Mahmood', 'Sadiq Ali',     '3520211000048', 'Lahore', 'LH-RF-01', [0, 10, 0], '2001-09-13', 'RENT_FIXED',             19400],
-            ['Ghulam Farid',   'Noor Muhammad', '3520211000050', 'Lahore', 'LH-SI-01', [0, 10, 0], '2007-05-27', 'SITE_INSPECTION',        null],
-            ['Ashok Kumar',    'Prem Nath',     '3520211000055', 'Lahore', 'LH-SC-01', [0, 9, 0],  '2004-11-23', 'SCRUTINY',               null],
-            ['Iftikhar Ahmed', 'Rehmat Ali',    '3520211000061', 'Lahore', 'LH-FV-01', [0, 8, 0],  '2005-12-20', 'FEE_VERIFICATION',       null],
-            ['Om Parkash',     'Jagan Nath',    '3520211000066', 'Lahore', 'LH-SB-01', [1, 4, 0],  '2000-02-28', 'SUBMITTED',              null],
-            ['Haroon Rashid',  'Abdul Rashid',  '3520211000080', 'Lahore', 'LH-SJ-01', [0, 9, 0],  '2001-05-17', 'SUB_JUDICE',             null],
-            ['Yasmeen Bibi',   'Late Rafique',  '3520211000090', 'Lahore', 'LH-DR-01', [0, 5, 0],  '2009-01-15', 'DRAFT',                  null],
-            ['Anila Bibi',     'Late Zahoor',   '3520211000096', 'Lahore', 'LH-RJ-01', [0, 5, 0],  '2008-04-18', 'REJECTED',               null],
+            ['Ashok Kumar',  'Prem Nath',  '3520211000055', 'Lahore', 'LH-SC-01', [0, 9, 0],  '2004-11-23', 'SCRUTINY',         null],
+            ['Abdul Rehman', 'Fazal Din',  '3520211000020', 'Lahore', 'LH-AR-01', [0, 11, 0], '2005-06-12', 'ARREARS_COMPUTED', 16800],
         ];
 
         DB::transaction(function () use (

@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\Application;
 use App\Models\AssessmentRound;
 use App\Models\DocumentType;
-use App\Models\FeePayment;
 use App\Models\IntakeRequest;
 use App\Models\RateSource;
 use App\Models\User;
@@ -104,7 +103,9 @@ class ApplicationLifecycleTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->actingAs($actor)->post(route('apply.submit', $app))->assertRedirect(route('apply.done', $app));
-        $this->assertSame('SUBMITTED', $app->fresh()->status);
+        // Submit routes straight to the District Officer — no Accounts gate.
+        $this->assertSame('SCRUTINY', $app->fresh()->status);
+        $this->assertSame('PAID', $app->fresh()->payment_status);
     }
 
     /** The same file, by its one number, for everyone who must see it. */
@@ -139,29 +140,18 @@ class ApplicationLifecycleTest extends TestCase
         $this->assertSame($to, $app->fresh()->status);
     }
 
-    /** From SUBMITTED to REGULARIZED, each step by the role that owns it. */
+    /** From SCRUTINY to REGULARIZED, each step by the role that owns it. */
     private function processToRegularized(Application $app): void
     {
-        $accounts = $this->user('accounts.lhr@etpb.gov.pk');
-        $do       = $this->user('do.lhr@etpb.gov.pk');
-        $admin    = $this->user('admin.lhr@etpb.gov.pk');
-        $no       = $app->application_no;
+        $do    = $this->user('do.lhr@etpb.gov.pk');
+        $admin = $this->user('admin.lhr@etpb.gov.pk');
+        $no    = $app->application_no;
 
-        $this->assertVisibleEverywhere($app, 'SUBMITTED');
-
-        // Accounts confirms the Rs. 5,000 instrument.
-        $this->actingAs($accounts)->get(route('queue.scrutiny'))->assertOk()->assertSee($no);
-        $this->move($accounts, $app, 'FEE_VERIFICATION');
-        $payment = FeePayment::where('application_id', $app->id)->firstOrFail();
-        $this->actingAs($accounts)->post(route('fee.confirm', $payment), [
-            'decision' => 'VERIFIED', 'bank_confirmation_ref' => 'NBP-CONF-1',
-            'verification_remarks' => 'Confirmed with the issuing branch by phone.',
-        ])->assertSessionHasNoErrors();
+        $this->assertVisibleEverywhere($app, 'SCRUTINY');
         $this->assertSame('PAID', $app->fresh()->payment_status);
 
-        // District Officer: scrutiny and site inspection.
+        // District Officer receives the file directly and continues scrutiny.
         $this->actingAs($do)->get(route('queue.scrutiny'))->assertOk()->assertSee($no);
-        $this->move($do, $app, 'SCRUTINY');
         $this->move($do, $app, 'SITE_INSPECTION');
         $this->assertVisibleEverywhere($app, 'SITE_INSPECTION');
 
@@ -206,11 +196,11 @@ class ApplicationLifecycleTest extends TestCase
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
         $this->assertVisibleEverywhere($app, 'ARREARS_COMPUTED');
 
-        // Accounts posts the arrears receipt.
+        // District Officer posts the arrears receipt (no separate Accounts desk).
         $balance = app(ArrearsService::class)->summary($app->id)['balance'];
         $this->assertGreaterThan(0, (float) $balance);
-        $this->actingAs($accounts)->get(route('queue.arrears'))->assertOk();
-        $this->actingAs($accounts)->post(route('arrears.receipts.store', $app), [
+        $this->actingAs($do)->get(route('queue.arrears'))->assertOk();
+        $this->actingAs($do)->post(route('arrears.receipts.store', $app), [
             'amount' => $balance, 'receipt_date' => now()->toDateString(),
             'payment_mode' => 'PAY_ORDER', 'instrument_no' => 'PO-ARR-1', 'bank_name' => 'NBP',
         ])->assertSessionHasNoErrors()->assertSessionMissing('error');
@@ -250,7 +240,7 @@ class ApplicationLifecycleTest extends TestCase
 
         // The record reads end to end, and the reports open on it.
         $trail = DB::table('application_status_history')->where('application_id', $app->id)->pluck('to_status')->all();
-        foreach (['DRAFT', 'SUBMITTED', 'FEE_VERIFICATION', 'SCRUTINY', 'SITE_INSPECTION', 'ASSESSMENT_PROPOSED',
+        foreach (['DRAFT', 'SUBMITTED', 'SCRUTINY', 'SITE_INSPECTION', 'ASSESSMENT_PROPOSED',
             'NOTICE_ISSUED', 'OBJECTION_WINDOW', 'RENT_FIXED', 'ARREARS_COMPUTED', 'PENDING_ADMIN_APPROVAL',
             'APPROVED', 'AGREEMENT_EXECUTION', 'REGULARIZED'] as $state) {
             $this->assertContains($state, $trail, "Missing {$state} in the case history.");
@@ -268,19 +258,17 @@ class ApplicationLifecycleTest extends TestCase
             ->assertRedirect();
         $intake = IntakeRequest::where('user_id', $applicant->id)->latest('id')->firstOrFail();
 
-        // The request is the same record on every screen that lists it.
-        foreach (['da.lhr@etpb.gov.pk', 'do.lhr@etpb.gov.pk'] as $email) {
-            $this->actingAs($this->user($email))->get(route('queue.requests'))->assertOk()->assertSee($intake->reference_no);
-            $this->actingAs($this->user($email))->get(route('dashboard'))->assertOk()->assertSee('Rashid Mehmood');
-        }
+        // The District Officer (Deputy Administrator) sees the request.
+        $do = $this->user('do.lhr@etpb.gov.pk');
+        $this->actingAs($do)->get(route('queue.requests'))->assertOk()->assertSee($intake->reference_no);
+        $this->actingAs($do)->get(route('dashboard'))->assertOk()->assertSee('Rashid Mehmood');
         $this->actingAs($this->user('chairman@etpb.gov.pk'))->get(route('dashboard'))->assertOk()
             ->assertSee('step-1 request(s) awaiting a call');
         $this->actingAs($applicant)->get(route('dashboard'))->assertOk()->assertSee($intake->reference_no);
 
-        // The Dealing Assistant calls, then fills in the rest with the applicant.
-        $da = $this->user('da.lhr@etpb.gov.pk');
-        $this->actingAs($da)->get(route('apply.requests.resume', $intake))->assertRedirect(route('apply.property'));
-        $this->fillPropertyAndPossession($da);
+        // The District Officer calls, then completes the remaining steps.
+        $this->actingAs($do)->get(route('apply.requests.resume', $intake))->assertRedirect(route('apply.property'));
+        $this->fillPropertyAndPossession($do);
 
         $intake->refresh();
         $this->assertSame(IntakeRequest::CONVERTED, $intake->status);
@@ -289,9 +277,9 @@ class ApplicationLifecycleTest extends TestCase
         $this->assertSame($applicant->id, (int) $app->applicant->user_id);
 
         $this->actingAs($applicant)->get(route('apply.requested', $intake))->assertOk()->assertSee($app->application_no);
-        $this->actingAs($da)->get(route('applications.show', $app))->assertOk()->assertSee($intake->reference_no);
+        $this->actingAs($do)->get(route('applications.show', $app))->assertOk()->assertSee($intake->reference_no);
 
-        $this->depositAndSubmit($app, $da);
+        $this->depositAndSubmit($app, $do);
         $this->processToRegularized($app);
     }
 

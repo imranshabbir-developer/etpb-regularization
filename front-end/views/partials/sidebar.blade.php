@@ -25,12 +25,7 @@
             ],
             __('My queues') => [
                 ['queue.requests',   __('Requests to call'), 'phone',      'applications.create|applications.scrutinise'],
-                // Accounts and the District Officer share this screen but come to
-                // it for different reasons, so it is named for whoever is looking.
-                ['queue.scrutiny',
-                    $u && $u->hasPermission('applications.scrutinise') ? __('Scrutiny') : __('Deposits to confirm'),
-                    $u && $u->hasPermission('applications.scrutinise') ? 'doc-search' : 'cash',
-                    'applications.scrutinise|fee.verify'],
+                ['queue.scrutiny',   __('Scrutiny'),         'doc-search', 'applications.scrutinise'],
                 ['queue.assessment', __('Rent assessment'), 'scale',      'assessment.propose'],
                 ['queue.objections', __('Objections'),      'inbox',      'objections.decide'],
                 ['queue.arrears',    __('Arrears'),         'cash',       'arrears.view'],

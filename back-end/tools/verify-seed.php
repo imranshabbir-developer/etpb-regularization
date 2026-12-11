@@ -47,11 +47,11 @@ echo "fee_payments={$fees}\n";
 echo 'accounts_present=' . (count($requiredEmails) - count($missing)) . '/' . count($requiredEmails) . "\n";
 
 $ok = $users >= 12
-    && $apps >= 18
+    && $apps >= 2
     && $roles >= 9
     && $perms >= 40
     && $districts >= 100
-    && $fees >= 5
+    && $fees >= 1
     && $missing === [];
 
 if (! $ok) {

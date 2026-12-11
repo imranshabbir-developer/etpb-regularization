@@ -176,16 +176,18 @@ class RolePermissionSeeder extends Seeder
             [
                 'code' => 'DISTRICT_OFFICER', 'name' => 'District Officer', 'level' => 40,
                 'desc' => 'Deputy or Assistant Administrator in charge of a district office '
-                    . '(Clause 2(i)(f)). Assesses and fixes rent; may upload missing applicant documents.',
+                    . '(Clause 2(i)(f)). Receives filed applications, calls applicants who sent '
+                    . 'basic particulars, completes the file, assesses and fixes rent.',
                 'perms' => [
-                    'applications.view_district', 'applications.scrutinise', 'applications.update',
+                    'applications.view_district', 'applications.create', 'applications.update',
+                    'applications.submit', 'applications.scrutinise',
                     'applications.return_deficient', 'applications.reject_ineligible',
                     'documents.view', 'documents.download', 'documents.upload', 'documents.verify', 'documents.waive',
-                    'fee.view', 'assessment.view', 'assessment.propose', 'assessment.rate_inputs',
+                    'fee.record', 'fee.view', 'assessment.view', 'assessment.propose', 'assessment.rate_inputs',
                     'assessment.fix_rent', 'assessment.reassess', 'notices.issue', 'notices.view',
                     'objections.record', 'objections.decide', 'hearings.schedule', 'hearings.record',
-                    'arrears.view', 'arrears.generate', 'arrears.instalments', 'litigation.view',
-                    'litigation.manage', 'approvals.do_decision', 'nominees.manage',
+                    'arrears.view', 'arrears.generate', 'arrears.instalments', 'arrears.receipt',
+                    'litigation.view', 'litigation.manage', 'approvals.do_decision', 'nominees.manage',
                     'agreements.execute', 'orders.issue', 'penalties.impose', 'ejectment.initiate',
                     'reports.deep', 'reports.registers', 'reports.export',
                 ],

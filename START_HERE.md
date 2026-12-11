@@ -16,7 +16,9 @@ git clone https://github.com/imranshabbir-developer/etpb-regularization.git
 cd etpb-regularization
 ```
 
-Double-click **`setup-laptop.bat`**  
+Or if you already cloned: `git pull`
+
+Then double-click **`setup-laptop.bat`**  
 (or run: `powershell -ExecutionPolicy Bypass -File .\setup-laptop.ps1`)
 
 That script will:
@@ -25,17 +27,13 @@ That script will:
 - create MySQL database `etpb_regularization`
 - `composer install` + `npm install`
 - `php artisan key:generate` (only if `APP_KEY` is empty)
-- **load `database/snapshot`** ← the exact records, accounts and uploaded files saved on the last laptop (falls back to `migrate:fresh --seed` if there is no snapshot)
-- `npm run build` (CSS + Chart.js dashboards)
-- verify seed counts (12 accounts, demo applications, fee instruments, …)
+- **replace this laptop’s database** with `database/snapshot` (exact records, accounts, uploaded files from the last save)  
+  - any older data already on that laptop is wiped from `etpb_regularization`  
+  - a backup of the previous records is written under `back-end/storage/app/private/db-backups/` first  
+  - if there is no snapshot, it falls back to `migrate:fresh --seed`
+- `npm run build`
+- verify seed / snapshot counts
 - print login details
-
-After setup, every report (glimpse, consolidated, case file, and all registers) downloads as **PDF / Word / Excel** without layout clipping. Optional check:
-
-```bash
-cd back-end
-php tools/smoke-reports.php
-```
 
 If MySQL root has a password, put it in `back-end/.env` as `DB_PASSWORD=...` and re-run the script.
 
@@ -57,17 +55,27 @@ Open: **http://127.0.0.1:8000**
 | `chairman@etpb.gov.pk` | Chairman (charts + reports) |
 | `secretary@etpb.gov.pk` | Secretary (charts + reports) |
 | `admin.lhr@etpb.gov.pk` | Administrator (approvals) |
-| `do.lhr@etpb.gov.pk` | District Officer |
-| `accounts.lhr@etpb.gov.pk` | Accounts (Rs. 5,000) |
+| `do.lhr@etpb.gov.pk` | District Officer / Deputy Administrator |
+| `legal.lhr@etpb.gov.pk` | Legal Officer |
 
 | Applicant | Password |
 |---|---|
 | `demo.applicant@example.com` | `Demo#Portal2026` |
 | `imran.shabbir@example.com` | `Imran@Portal2026` |
+| `sohan.lal@example.com` | `Sohan#Portal2026` |
 
 Full list: [`ACCOUNTS.md`](ACCOUNTS.md)  
-**Detailed end-to-end flow (every role, every step):** [`docs/PLATFORM_END_TO_END_FLOW.md`](docs/PLATFORM_END_TO_END_FLOW.md)  
-Short demo walkthrough: [`docs/DEMO_FLOW_GUIDE.md`](docs/DEMO_FLOW_GUIDE.md)
+**End-to-end flow (Word):** [`docs/ETPB_Application_End_to_End_Flow.docx`](docs/ETPB_Application_End_to_End_Flow.docx)  
+**Cycle (markdown):** [`docs/APPLICATION_COMPLETE_CYCLE.md`](docs/APPLICATION_COMPLETE_CYCLE.md)
+
+## Current workflow (short)
+
+- Applicant files (basic step-1 **or** full 6-step form) → **District Officer (Deputy Administrator)** of the **property district**
+- No separate Accounts fee gate / Dealing Assistant desk in this deployment
+- DO: scrutiny → inspection → rent → notice → arrears → forwards to Administrator
+- Administrator approves → DO executes agreement + regularization order → **REGULARIZED**
+
+**Routing rule:** choose the correct property district (Lahore DO only sees Lahore).
 
 ## Moving between laptops (keep the same data and accounts)
 
@@ -77,15 +85,17 @@ Short demo walkthrough: [`docs/DEMO_FLOW_GUIDE.md`](docs/DEMO_FLOW_GUIDE.md)
 | 2. `git commit -m "Update data snapshot"` | 2. Double-click **`setup-laptop.bat`** |
 | 3. `git push` | 3. `php artisan serve --port=8000` |
 
-`save-data.bat` writes every record, account and uploaded file to `database/snapshot/`.
-`setup-laptop.bat` loads it, then applies any newer migrations. The records already on
-that laptop are backed up first under `back-end/storage/app/private/db-backups/`; to put
-them back: `php artisan etpb:data-import --from="<that backup folder>"`.
+`save-data.bat` writes every record, account and uploaded file to `database/snapshot/`.  
+`setup-laptop.bat` **loads that snapshot and replaces** the other laptop’s app database (after a local backup).
 
-The snapshot travels with the repository. While the repository is public, keep only demo
-data in it — make the repository private before real applicants' CNICs are entered.
+To restore a backup from that laptop:
 
-## Reload the original demo data
+```bash
+cd back-end
+php artisan etpb:data-import --from="<that backup folder>" --force
+```
+
+## Reload the seeded demo only (wipe snapshot data too)
 
 ```bash
 cd back-end
@@ -93,12 +103,11 @@ php artisan migrate:fresh --seed --force
 php tools/verify-seed.php
 ```
 
-## What is already included in seed
+## What migrations / seeders include
 
-- 16 migrations → full schema  
-- 9 officer accounts (incl. Secretary) + 3 public applicants  
-- 18 applications across workflow stages (15 officer demo cases + 3 public applicant cases)  
-- SLA breach examples for Chairman reports  
-- Charts load after `npm run build` (done by setup script)
+- All Laravel migrations under `back-end/database/migrations` → full schema  
+- Seeders: reference data, geography, roles/permissions, users, applicants, trimmed demo cases  
+- Portable snapshot: `database/snapshot/` (preferred on another laptop)  
+- Language packs: `back-end/lang/en.json` + `back-end/lang/ur.json`
 
 You should **not** need to invent data by hand before the demo.

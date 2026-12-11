@@ -28,6 +28,19 @@ class DataExport extends Command
         'failed_jobs', 'login_attempts', 'password_reset_tokens',
     ];
 
+    /** Skip tooling / non-app tables that may sit in the same MySQL database. */
+    public static function shouldSkipTable(string $table): bool
+    {
+        if (in_array($table, self::SKIP, true)) {
+            return true;
+        }
+
+        // phpMyAdmin metadata (pma__*), MySQL system leftovers, etc.
+        return str_starts_with($table, 'pma__')
+            || str_starts_with($table, 'mysql.')
+            || str_starts_with($table, 'information_schema.');
+    }
+
     public function handle(): int
     {
         $dir = $this->option('to') ?: self::defaultPath();
@@ -36,14 +49,20 @@ class DataExport extends Command
         $data = [];
         $counts = [];
         foreach (Schema::getTableListing(schemaQualified: false) as $table) {
-            if (in_array($table, self::SKIP, true)) {
+            if (self::shouldSkipTable($table)) {
                 continue;
             }
-            $query = DB::table($table);
-            if (Schema::hasColumn($table, 'id')) {
-                $query->orderBy('id');
+            try {
+                $query = DB::table($table);
+                if (Schema::hasColumn($table, 'id')) {
+                    $query->orderBy('id');
+                }
+                $rows = $query->get()->map(fn ($r) => (array) $r)->all();
+            } catch (\Throwable $e) {
+                $this->warn("Skipping unreadable table {$table}: ".$e->getMessage());
+
+                continue;
             }
-            $rows = $query->get()->map(fn ($r) => (array) $r)->all();
             $data[$table] = $rows;
             $counts[$table] = count($rows);
         }

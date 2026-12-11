@@ -74,13 +74,11 @@ class IntakeRequestFlowTest extends TestCase
             ->assertOk()->assertSee($intake->reference_no);
         $this->actingAs($applicant)->get(route('dashboard'))->assertOk()->assertSee($intake->reference_no);
 
-        // Both district officers see it in their queue and on their dashboard.
-        foreach (['da.lhr@etpb.gov.pk', 'do.lhr@etpb.gov.pk'] as $email) {
-            $this->actingAs($this->user($email))->get(route('queue.requests'))
-                ->assertOk()->assertSee('Rashid Mehmood');
-            $this->actingAs($this->user($email))->get(route('dashboard'))
-                ->assertOk()->assertSee('Rashid Mehmood');
-        }
+        // The District Officer sees it in the requests queue and on the dashboard.
+        $this->actingAs($this->user('do.lhr@etpb.gov.pk'))->get(route('queue.requests'))
+            ->assertOk()->assertSee('Rashid Mehmood');
+        $this->actingAs($this->user('do.lhr@etpb.gov.pk'))->get(route('dashboard'))
+            ->assertOk()->assertSee('Rashid Mehmood');
 
         // The District Officer takes the call and fills in the rest.
         $do = $this->user('do.lhr@etpb.gov.pk');
@@ -122,12 +120,8 @@ class IntakeRequestFlowTest extends TestCase
             ->assertOk()->assertSee($application->application_no);
         $this->actingAs($applicant)->get(route('applications.show', $application))->assertOk();
 
-        // Recording the deposit and submitting stay with the applicant / DA.
-        $this->actingAs($do)->get(route('apply.fee', $application))->assertOk()
-            ->assertSee('Only the applicant or the Dealing Assistant can submit the application.');
-        $this->actingAs($do)->post(route('apply.submit', $application))->assertForbidden();
-
-        $this->actingAs($this->user('da.lhr@etpb.gov.pk'))->get(route('apply.fee', $application))->assertOk();
+        // The District Officer may record the deposit and submit.
+        $this->actingAs($do)->get(route('apply.fee', $application))->assertOk();
 
         // A completed request cannot be used again.
         $this->actingAs($do)->get(route('apply.requests.resume', $intake))
@@ -158,19 +152,19 @@ class IntakeRequestFlowTest extends TestCase
     public function test_officer_can_record_the_call_and_close_a_request(): void
     {
         $intake = $this->sendParticulars($this->user('demo.applicant@example.com'));
-        $da = $this->user('da.lhr@etpb.gov.pk');
+        $do = $this->user('do.lhr@etpb.gov.pk');
 
-        $this->actingAs($da)->post(route('intake.contacted', $intake), ['officer_remarks' => 'Will visit on Monday.'])
+        $this->actingAs($do)->post(route('intake.contacted', $intake), ['officer_remarks' => 'Will visit on Monday.'])
             ->assertRedirect();
         $this->assertSame(IntakeRequest::CONTACTED, $intake->fresh()->status);
 
-        $this->actingAs($da)->post(route('intake.close', $intake), ['closed_reason' => 'x'])
+        $this->actingAs($do)->post(route('intake.close', $intake), ['closed_reason' => 'x'])
             ->assertSessionHasErrors('closed_reason');
-        $this->actingAs($da)->post(route('intake.close', $intake), ['closed_reason' => 'Applicant withdrew on the call.'])
+        $this->actingAs($do)->post(route('intake.close', $intake), ['closed_reason' => 'Applicant withdrew on the call.'])
             ->assertRedirect();
         $this->assertSame(IntakeRequest::CLOSED, $intake->fresh()->status);
 
-        $this->actingAs($da)->get(route('queue.requests', ['tab' => 'done']))->assertOk()->assertSee($intake->reference_no);
+        $this->actingAs($do)->get(route('queue.requests', ['tab' => 'done']))->assertOk()->assertSee($intake->reference_no);
     }
 
     public function test_other_applicants_and_roles_cannot_handle_a_request(): void
@@ -265,8 +259,8 @@ class IntakeRequestFlowTest extends TestCase
             $this->actingAs($do)->get(route('applications.show', $id))->assertOk();
         }
 
-        $app = Application::where('status', 'ASSESSMENT_PROPOSED')->firstOrFail();
-        $this->actingAs($do)->get(route('assessment.show', $app))->assertOk()->assertSee('Attach sheet');
+        $app = Application::where('status', 'SCRUTINY')->firstOrFail();
+        $this->actingAs($do)->get(route('applications.show', $app))->assertOk();
         $this->actingAs($this->user('secretary@etpb.gov.pk'))->get(route('applications.show', $app))->assertOk()
             ->assertSee('No action at this stage is assigned to your role.');
     }

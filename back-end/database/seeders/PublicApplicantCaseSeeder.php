@@ -30,44 +30,11 @@ class PublicApplicantCaseSeeder extends Seeder
     {
         $this->purgePrevious();
 
-        $demo = User::where('email', 'demo.applicant@example.com')->first();
-        $imran = User::where('email', 'imran.shabbir@example.com')->first();
-        $sohan = User::where('email', 'sohan.lal@example.com')->first();
-        $do = User::where('email', 'do.lhr@etpb.gov.pk')->first();
-        $admin = User::where('email', 'admin.lhr@etpb.gov.pk')->first();
-
-        $lahore = DB::table('districts')->where('name', 'Lahore')->first();
-        if (! $lahore) {
-            $this->command?->error('  Lahore district missing — run GeographySeeder first.');
-
-            return;
-        }
-
-        $profileId = app(AreaConversionService::class)->defaultProfileId();
-        $created = 0;
-
-        // One case per applicant account — enough to open "My applications"
-        // without filling every queue again.
-        if ($demo) {
-            $created += $this->seedPortfolio($demo, $lahore, $profileId, $do, $admin, 'DEMO', [
-                ['DEMO-MT-01', [0, 10, 0], '2002-06-15', 'REGULARIZED', 17500],
-            ]);
-        }
-
-        if ($imran) {
-            $created += $this->seedPortfolio($imran, $lahore, $profileId, $do, $admin, 'IMRAN', [
-                ['IMRAN-GN-01', [0, 9, 0], '2000-04-14', 'REGULARIZED', 19800],
-            ]);
-        }
-
-        if ($sohan) {
-            $created += $this->seedPortfolio($sohan, $lahore, $profileId, $do, $admin, 'SOHAN', [
-                ['SOHAN-SN-05', [1, 1, 0], '2001-07-07', 'PENDING_ADMIN_APPROVAL', 22100],
-            ]);
-        }
-
+        // Officer DemoDataSeeder already keeps exactly two applications for
+        // dashboards. Public applicants start with an empty list so they can
+        // file a basic or full application cleanly during demos.
         $this->command?->newLine();
-        $this->command?->info("  Seeded {$created} public-applicant cases across demo / imran / sohan.");
+        $this->command?->info('  Public-applicant cases cleared — applicants start with an empty list.');
         $this->command?->newLine();
     }
 

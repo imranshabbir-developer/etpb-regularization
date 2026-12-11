@@ -17,17 +17,17 @@ use Illuminate\View\View;
  * because an officer's day is organised by the act they are about to perform,
  * not by the state an application happens to be in.
  *
- * Unpaid applications are excluded from every processing queue. The department
- * does not work an application whose fee is still pending, so it should not
- * appear in a work list at all.
+ * Submitted applications go to the District Officer (Deputy Administrator)
+ * for scrutiny — there is no separate Accounts fee-confirmation desk.
  */
 class QueueController extends Controller
 {
-    /** Applications waiting to be scrutinised, and deposits waiting on Accounts. */
+    /** Applications waiting for the District Officer to scrutinise. */
     public function scrutiny(Request $request): View
     {
         $user = $request->user();
 
+        // Legacy / edge unpaid rows (kept for the view; normally empty).
         $awaitingPayment = Application::query()->visibleTo($user)
             ->with(['applicant:id,full_name', 'district:id,name', 'feePayments'])
             ->where('payment_status', 'PENDING')
@@ -40,8 +40,8 @@ class QueueController extends Controller
 
         $toScrutinise = Application::query()->visibleTo($user)
             ->with(['applicant:id,full_name', 'property:id,property_no', 'district:id,name'])
-            ->where('payment_status', 'PAID')
             ->whereIn('status', [
+                WorkflowService::SUBMITTED,
                 WorkflowService::FEE_VERIFICATION,
                 WorkflowService::SCRUTINY,
                 WorkflowService::SITE_INSPECTION,

@@ -88,16 +88,16 @@
                 <div class="field">
                     <label for="property_district_id">{{ __('District where the property is') }} <span class="req">*</span></label>
                     <select id="property_district_id" name="property_district_id"
-                            class="select @error('property_district_id') is-invalid @enderror">
+                            class="select @error('property_district_id') is-invalid @enderror" required>
                         <option value="">{{ __('Select a district') }}</option>
                         @foreach ($districts as $d)
                             <option value="{{ $d->id }}"
-                                @selected((int) old('property_district_id', $draft['applicant']['property_district_id'] ?? $draft['property']['district_id'] ?? 0) === $d->id)>
+                                @selected((int) old('property_district_id', $defaultPropertyDistrictId ?? 0) === $d->id)>
                                 {{ __($d->name) }}
                             </option>
                         @endforeach
                     </select>
-                    <p class="hint">{{ __('Your particulars go to the office of this district.') }}</p>
+                    <p class="hint">{{ __('Choose carefully — your request goes only to the District Officer (Deputy Administrator) of this district.') }}</p>
                     @error('property_district_id')<p class="error-text">{{ $message }}</p>@enderror
                 </div>
             </div>
@@ -138,7 +138,7 @@
                     <div class="card-body flex flex-col gap-2 flex-1">
                         <h3 class="m-0">{{ __('Send to the district office now') }}</h3>
                         <p class="muted text-[.88rem] mb-0 flex-1">
-                            {{ __('That is all we need to start. An officer will call you on your mobile number and fill in the rest of the form with you.') }}
+                            {{ __('That is all we need to start. The District Officer (Deputy Administrator) of the property district will call you and fill in the rest with you.') }}
                         </p>
                         <button type="submit" name="after" value="submit" class="btn btn-primary btn-lg w-full">
                             @include('partials.icon', ['name' => 'check']) {{ __('Submit my particulars') }}

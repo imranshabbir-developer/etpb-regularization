@@ -75,8 +75,8 @@ class DataImport extends Command
         $data = json_decode(gzdecode(File::get($dir.'/data.json.gz')), true, flags: JSON_THROW_ON_ERROR);
         Schema::withoutForeignKeyConstraints(function () use ($data) {
             foreach ($data as $table => $rows) {
-                if (! Schema::hasTable($table)) {
-                    $this->warn("  skipped {$table}: no such table in this code");
+                if (DataExport::shouldSkipTable($table) || ! Schema::hasTable($table)) {
+                    $this->warn("  skipped {$table}: not an application table in this code");
 
                     continue;
                 }
@@ -97,7 +97,10 @@ class DataImport extends Command
 
         $wrong = [];
         foreach ($manifest['counts'] as $table => $expected) {
-            if (Schema::hasTable($table) && DB::table($table)->count() < $expected) {
+            if (DataExport::shouldSkipTable($table) || ! Schema::hasTable($table)) {
+                continue;
+            }
+            if (DB::table($table)->count() < $expected) {
                 $wrong[] = $table;
             }
         }

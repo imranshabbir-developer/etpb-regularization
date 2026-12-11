@@ -24,16 +24,15 @@
 @include('partials.lang-switch', ['class' => 'is-auth'])
 @php
     $demoPassword = 'Etpb@2026#Change';
+    // Icon + short label only — no Accounts / Dealing desk in this deployment.
     $roleRail = [
-        ['label' => __('Admin'),     'email' => 'admin@etpb.gov.pk',       'short' => 'SA'],
-        ['label' => __('Chairman'),  'email' => 'chairman@etpb.gov.pk',    'short' => 'CH'],
-        ['label' => __('Secretary'), 'email' => 'secretary@etpb.gov.pk',   'short' => 'SE'],
-        ['label' => __('Admin LHR'), 'email' => 'admin.lhr@etpb.gov.pk',   'short' => 'AD'],
-        ['label' => __('DO / DA'),   'email' => 'do.lhr@etpb.gov.pk',      'short' => 'DO'],
-        ['label' => __('Dealing'),   'email' => 'da.lhr@etpb.gov.pk',      'short' => 'DA'],
-        ['label' => __('Accounts'),  'email' => 'accounts.lhr@etpb.gov.pk','short' => 'AC'],
-        ['label' => __('Legal'),     'email' => 'legal.lhr@etpb.gov.pk',   'short' => 'LG'],
-        ['label' => __('Auditor'),   'email' => 'audit@etpb.gov.pk',       'short' => 'AU'],
+        ['label' => __('Admin'),          'email' => 'admin@etpb.gov.pk',     'short' => 'SA'],
+        ['label' => __('Chairman'),       'email' => 'chairman@etpb.gov.pk',  'short' => 'CH'],
+        ['label' => __('Secretary'),      'email' => 'secretary@etpb.gov.pk', 'short' => 'SE'],
+        ['label' => __('Admin LHR'),      'email' => 'admin.lhr@etpb.gov.pk', 'short' => 'AD'],
+        ['label' => __('Deputy Admin'),   'email' => 'do.lhr@etpb.gov.pk',    'short' => 'DO'],
+        ['label' => __('Legal'),          'email' => 'legal.lhr@etpb.gov.pk', 'short' => 'LG'],
+        ['label' => __('Auditor'),        'email' => 'audit@etpb.gov.pk',     'short' => 'AU'],
     ];
 @endphp
 
@@ -116,7 +115,6 @@
     </div>
 
     <aside class="login-role-rail" aria-label="{{ __('Demo role autofill') }}">
-        <p class="login-role-rail-title">{{ __('Roles') }}</p>
         @foreach ($roleRail as $role)
             <button type="button"
                     class="login-role-chip"
@@ -127,7 +125,6 @@
                 <span class="login-role-label">{{ $role['label'] }}</span>
             </button>
         @endforeach
-        <p class="login-role-rail-hint">{{ __('Click a role to autofill. Then press Sign in.') }}</p>
     </aside>
 </div>
 

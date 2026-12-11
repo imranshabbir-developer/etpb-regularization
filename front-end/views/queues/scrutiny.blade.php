@@ -7,19 +7,14 @@
 
 <div class="page-head">
     <h1>{{ __('Scrutiny') }}</h1>
-    <p class="lede">{{ __('Applications ready to be examined, and deposits still waiting on Accounts.') }}</p>
+    <p class="lede">{{ __('Applications with the District Officer (Deputy Administrator) ready for examination.') }}</p>
 </div>
 
 <div class="tiles">
-    <div class="tile {{ ($stats['deposits'] ?? 0) > 0 ? 'is-warn' : '' }}">
-        <div class="tile-label">{{ __('Deposits to confirm') }}</div>
-        <div class="tile-value">{{ number_format($stats['deposits'] ?? 0) }}</div>
-        <div class="tile-sub">{{ __('Rs. 5,000 still pending with Accounts') }}</div>
-    </div>
     <div class="tile">
         <div class="tile-label">{{ __('Ready for scrutiny') }}</div>
         <div class="tile-value">{{ number_format($stats['scrutiny'] ?? 0) }}</div>
-        <div class="tile-sub">{{ __('Paid files waiting examination') }}</div>
+        <div class="tile-sub">{{ __('Files waiting examination') }}</div>
     </div>
 </div>
 
@@ -31,7 +26,7 @@
         </div>
         <div class="card-body tight">
             <p class="hint" style="margin-top:0">
-                {{ __('These are not processed. They appear here only so Accounts can see what is outstanding.') }}
+                {{ __('These rare rows still show a pending instrument. Newly submitted files go straight to scrutiny.') }}
             </p>
         </div>
         <div class="table-wrap" style="border:0;border-radius:0">

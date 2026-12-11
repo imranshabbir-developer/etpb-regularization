@@ -23,21 +23,10 @@
                 <span class="badge badge-{{ $application->statusTone() }}">{{ __($application->statusLabel()) }}</span>
             </div>
 
-            @if ($application->payment_status !== 'PAID')
-                <div class="alert alert-warn text-start">
-                    @include('partials.icon', ['name' => 'alert'])
-                    <div>
-                        <p class="mb-0">
-                            {!! __('<strong>Your Rs. :amount deposit has not yet been confirmed.</strong> The department will not begin processing until Accounts confirms it with the bank. If you have not yet taken the instrument to your district office, please do so.', ['amount' => e(number_format((float) $fee, 0))]) !!}
-                        </p>
-                    </div>
-                </div>
-            @endif
-
             <div class="text-start">
                 <h4>{{ __('What happens next') }}</h4>
                 <ol class="ps-5 text-[.92rem] muted">
-                    <li>{!! __('Accounts confirms your deposit and your status becomes <strong>PAID</strong>.') !!}</li>
+                    <li>{{ __('Your application is with the District Officer (Deputy Administrator) for scrutiny.') }}</li>
                     <li>{{ __('The District Officer examines your papers and inspects the property.') }}</li>
                     <li>{{ __('He proposes a rent and issues a public notice; 15 days are allowed for objections.') }}</li>
                     <li>{{ __('He fixes the rent giving reasons, and the arrears are worked out.') }}</li>

@@ -88,6 +88,20 @@ class ApplyController extends Controller
 
     public function applicant(Request $request): View
     {
+        // Prefer the seeded / earliest profile for this account so a later
+        // mistyped intake does not overwrite the particulars we offer back.
+        $profile = Applicant::where('user_id', $request->user()->id)
+            ->orderBy('id')
+            ->first();
+
+        $defaultPropertyDistrict = (int) (
+            $this->draft($request)['applicant']['property_district_id']
+            ?? $this->draft($request)['property']['district_id']
+            ?? $profile?->address_district_id
+            ?? District::where('name', 'Lahore')->value('id')
+            ?? 0
+        );
+
         return view('apply.applicant', $this->chrome(1, [
             'draft'     => $this->draft($request),
             'districts' => District::orderBy('name')->get(['id', 'name']),
@@ -95,8 +109,8 @@ class ApplyController extends Controller
             // application or from the account itself. Offered back rather than
             // asking someone to type again what the Board already holds; the
             // draft still wins, so anything typed in this sitting is kept.
-            'profile'   => Applicant::where('user_id', $request->user()->id)
-                               ->latest('id')->first(),
+            'profile'   => $profile,
+            'defaultPropertyDistrictId' => $defaultPropertyDistrict,
         ]));
     }
 
@@ -472,7 +486,7 @@ class ApplyController extends Controller
 
         $user = $request->user();
         abort_unless($user->hasPermission('applications.submit'), 403,
-            __('Only the applicant or the Dealing Assistant can submit the application.'));
+            __('Only the applicant or the District Officer can submit the application.'));
 
         $application->loadMissing('applicant');
 
@@ -483,10 +497,25 @@ class ApplyController extends Controller
         }
 
         try {
+            // No separate Accounts desk: the recorded instrument is treated as
+            // confirmed so the District Officer can open the file immediately.
+            if ($application->payment_status !== 'PAID') {
+                $application->forceFill([
+                    'payment_status' => 'PAID',
+                    'updated_by'     => $user->id,
+                ])->save();
+            }
+
             $this->workflow->transition(
                 $application->id, WorkflowService::SUBMITTED,
                 $user->id, $user->primaryRole()?->code,
-                'Submitted by the applicant through the portal.', $request->ip(),
+                'Submitted through the portal — with the District Officer (Deputy Administrator).', $request->ip(),
+            );
+
+            $this->workflow->transition(
+                $application->id, WorkflowService::SCRUTINY,
+                $user->id, $user->primaryRole()?->code,
+                'Routed to the District Officer for scrutiny (no Accounts fee gate).', $request->ip(),
             );
         } catch (Throwable $e) {
             return back()->with('error', $e->getMessage());

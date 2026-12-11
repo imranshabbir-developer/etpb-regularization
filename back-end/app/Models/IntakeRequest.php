@@ -101,14 +101,15 @@ class IntakeRequest extends Model
         return $query->whereIn('status', [self::NEW, self::CONTACTED]);
     }
 
-    /** District office staff who may call the applicant and complete the file. */
+    /** District Officer (Deputy Administrator) who may call and complete the file. */
     public function canBeHandledBy(User $user): bool
     {
-        if (! $user->hasAnyPermission('applications.create', 'applications.update')) {
+        if (! $user->hasAnyPermission('applications.create', 'applications.update', 'applications.scrutinise')) {
             return false;
         }
 
-        return ($user->hasPermission('applications.view_all') && $user->hasPermission('applications.create'))
+        return ($user->hasPermission('applications.view_all')
+                && $user->hasAnyPermission('applications.create', 'applications.scrutinise'))
             || ($user->hasPermission('applications.view_district')
                 && (int) $user->district_id === (int) $this->district_id);
     }
